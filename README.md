@@ -1,0 +1,123 @@
+<div align="center">
+
+# exptrack
+
+**Lightweight ML experiment tracker: log runs, params and metrics to SQLite and compare them in a web dashboard.**
+
+[![CI](https://github.com/Junaidjameel773/exptrack/actions/workflows/ci.yml/badge.svg)](https://github.com/Junaidjameel773/exptrack/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-active%20development-orange.svg)](#roadmap)
+
+</div>
+
+---
+
+exptrack is a small, self-hosted alternative to heavyweight experiment-tracking platforms. Add two lines to a training script to record hyperparameters and metrics, then open a local dashboard to compare runs side by side and plot training curves. Everything lives in a single SQLite file: no server to provision, no account to create.
+
+## Features
+
+| Feature | Description | Status |
+| --- | --- | --- |
+| Health endpoint | `GET /health` returns service status and version | Done |
+| SQLite storage | Experiments, runs, params, metrics and tags in one file | Planned |
+| Python API | `exptrack.start_run()`, `log_param()`, `log_metric()` with context manager | Planned |
+| CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Planned |
+| REST API | JSON endpoints for experiments, runs and metric series | Planned |
+| Web dashboard | Browse experiments and runs in the browser | Planned |
+| Run comparison | Side-by-side param/metric diff of selected runs | Planned |
+| Metric plots | Interactive Plotly training curves, overlaid across runs | Planned |
+| Export | Runs to CSV / JSON | Planned |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    script["Training script"] -->|"Python API"| core
+    cli["exptrack CLI"] --> core
+    subgraph exptrack
+        core["Tracking core"] --> db[("SQLite file")]
+        api["FastAPI REST API"] --> core
+        dash["Dashboard (HTML + Plotly)"] -->|"fetch JSON"| api
+    end
+    browser["Browser"] --> dash
+```
+
+## Quick start
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/Junaidjameel773/exptrack.git
+cd exptrack
+uv sync
+uv run uvicorn exptrack.app:app --reload
+curl http://127.0.0.1:8000/health
+# {"status":"ok","version":"0.0.1"}
+```
+
+## Configuration
+
+Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `EXPTRACK_DB_PATH` | `data/exptrack.db` | Path to the SQLite database file (planned, v0.1) |
+| `UVICORN_HOST` | `127.0.0.1` | Server bind host |
+| `UVICORN_PORT` | `8000` | Server bind port |
+
+## API and usage
+
+### REST API
+
+| Method | Path | Description | Status |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Service status and version | Done |
+| `GET` | `/api/experiments` | List experiments | Planned |
+| `GET` | `/api/runs` | List runs, filter by experiment | Planned |
+| `GET` | `/api/runs/{id}` | Run detail with params and latest metrics | Planned |
+| `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting | Planned |
+
+### Python API (planned)
+
+```python
+import exptrack
+
+with exptrack.start_run(experiment="mnist", name="baseline") as run:
+    run.log_params({"lr": 1e-3, "batch_size": 64})
+    for epoch in range(10):
+        run.log_metric("loss", train_one_epoch(), step=epoch)
+```
+
+### CLI (planned)
+
+```bash
+exptrack runs ls --experiment mnist
+exptrack runs compare 3 4
+exptrack serve
+```
+
+## Development
+
+```bash
+uv sync                    # install dependencies
+uv run pytest              # run tests
+uv run ruff check .        # lint
+uv run ruff format .       # format
+uv run ruff format --check .
+```
+
+CI runs lint, format check and tests on Python 3.11, 3.12 and 3.13 for every push and pull request.
+
+## Roadmap
+
+- **v0.1 Core tracking**: SQLite schema, storage layer, Python logging API, config.
+- **v0.2 CLI and REST API**: `exptrack` command, JSON endpoints for experiments, runs and metrics.
+- **v0.3 Dashboard**: run list, run detail, comparison view, Plotly metric curves.
+- **v0.4 Ship-ready**: packaging, export, docs, examples, release workflow.
+
+See [milestones](https://github.com/Junaidjameel773/exptrack/milestones) for the detailed issue breakdown.
+
+## License
+
+[MIT](LICENSE) (c) 2026 Junaid Jameel
