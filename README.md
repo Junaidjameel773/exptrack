@@ -20,7 +20,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Feature | Description | Status |
 | --- | --- | --- |
 | Health endpoint | `GET /health` returns service status and version | Done |
-| SQLite storage | Experiments, runs, params, metrics and tags in one file | Planned |
+| SQLite storage | Experiments, runs, params, metrics and tags in one file | In progress (schema done) |
 | Python API | `exptrack.start_run()`, `log_param()`, `log_metric()` with context manager | Planned |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Planned |
 | REST API | JSON endpoints for experiments, runs and metric series | Planned |
@@ -62,7 +62,7 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `EXPTRACK_DB_PATH` | `data/exptrack.db` | Path to the SQLite database file (planned, v0.1) |
+| `EXPTRACK_DB_PATH` | `data/exptrack.db` | Path to the SQLite database file (parent directory is created if missing) |
 | `UVICORN_HOST` | `127.0.0.1` | Server bind host |
 | `UVICORN_PORT` | `8000` | Server bind port |
 
