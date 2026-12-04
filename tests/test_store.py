@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from exptrack.store import connect
+from exptrack.store import connect, get_or_create_experiment, list_experiments
 
 TABLES = {"experiments", "runs", "params", "metrics", "tags"}
 
@@ -71,3 +71,50 @@ def test_run_status_is_constrained(tmp_path):
 
     with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
         conn.execute("UPDATE runs SET status = 'BOGUS'")
+
+
+def test_get_or_create_experiment_returns_same_id(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+
+    first = get_or_create_experiment(conn, "mnist")
+    other = get_or_create_experiment(conn, "cifar")
+
+    assert get_or_create_experiment(conn, "mnist") == first
+    assert other != first
+    assert conn.execute("SELECT COUNT(*) FROM experiments").fetchone()[0] == 2
+
+
+def test_get_or_create_experiment_rejects_empty_name(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+
+    with pytest.raises(ValueError):
+        get_or_create_experiment(conn, "")
+
+
+def test_experiment_name_is_unique(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    get_or_create_experiment(conn, "mnist")
+
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        conn.execute("INSERT INTO experiments (name) VALUES ('mnist')")
+
+
+def test_list_experiments_includes_run_count(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    mnist = get_or_create_experiment(conn, "mnist")
+    cifar = get_or_create_experiment(conn, "cifar")
+    conn.executemany(
+        "INSERT INTO runs (experiment_id, name) VALUES (?, ?)", [(mnist, "a"), (mnist, "b")]
+    )
+
+    experiments = list_experiments(conn)
+
+    assert [(e["id"], e["name"], e["run_count"]) for e in experiments] == [
+        (mnist, "mnist", 2),
+        (cifar, "cifar", 0),
+    ]
+    assert all(e["created_at"] for e in experiments)
+
+
+def test_list_experiments_empty(tmp_path):
+    assert list_experiments(connect(tmp_path / "exptrack.db")) == []

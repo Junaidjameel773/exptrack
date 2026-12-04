@@ -74,3 +74,25 @@ def connect(path: str | os.PathLike | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
     return conn
+
+
+def get_or_create_experiment(conn: sqlite3.Connection, name: str) -> int:
+    """Return the id of the experiment called ``name``, creating it if needed."""
+    if not name:
+        raise ValueError("experiment name must be a non-empty string")
+    conn.execute("INSERT INTO experiments (name) VALUES (?) ON CONFLICT (name) DO NOTHING", (name,))
+    conn.commit()
+    return conn.execute("SELECT id FROM experiments WHERE name = ?", (name,)).fetchone()["id"]
+
+
+def list_experiments(conn: sqlite3.Connection) -> list[dict]:
+    """Return all experiments, oldest first, with id, name, created_at and run_count."""
+    rows = conn.execute(
+        """
+        SELECT e.id, e.name, e.created_at, COUNT(r.id) AS run_count
+        FROM experiments e LEFT JOIN runs r ON r.experiment_id = e.id
+        GROUP BY e.id
+        ORDER BY e.id
+        """
+    )
+    return [dict(row) for row in rows]
