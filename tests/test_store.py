@@ -2,7 +2,15 @@ import sqlite3
 
 import pytest
 
-from exptrack.store import connect, get_or_create_experiment, list_experiments
+from exptrack.store import (
+    connect,
+    create_run,
+    finish_run,
+    get_or_create_experiment,
+    get_run,
+    list_experiments,
+    list_runs,
+)
 
 TABLES = {"experiments", "runs", "params", "metrics", "tags"}
 
@@ -118,3 +126,75 @@ def test_list_experiments_includes_run_count(tmp_path):
 
 def test_list_experiments_empty(tmp_path):
     assert list_experiments(connect(tmp_path / "exptrack.db")) == []
+
+
+def test_create_run_starts_running(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    exp = get_or_create_experiment(conn, "mnist")
+
+    run = get_run(conn, create_run(conn, exp, name="baseline"))
+
+    assert run["experiment_id"] == exp
+    assert run["name"] == "baseline"
+    assert run["status"] == "RUNNING"
+    assert run["start_time"]
+    assert run["end_time"] is None
+
+
+def test_create_run_generates_name(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    exp = get_or_create_experiment(conn, "mnist")
+
+    first = create_run(conn, exp)
+    second = create_run(conn, exp)
+
+    assert get_run(conn, first)["name"] == f"run-{first}"
+    assert get_run(conn, second)["name"] == f"run-{second}"
+
+
+@pytest.mark.parametrize("status", ["FINISHED", "FAILED"])
+def test_finish_run_sets_status_and_end_time(tmp_path, status):
+    conn = connect(tmp_path / "exptrack.db")
+    run_id = create_run(conn, get_or_create_experiment(conn, "mnist"))
+
+    finish_run(conn, run_id, status)
+
+    run = get_run(conn, run_id)
+    assert run["status"] == status
+    assert run["end_time"] >= run["start_time"]
+
+
+@pytest.mark.parametrize("status", ["RUNNING", "DONE", "finished", ""])
+def test_finish_run_rejects_invalid_status(tmp_path, status):
+    conn = connect(tmp_path / "exptrack.db")
+    run_id = create_run(conn, get_or_create_experiment(conn, "mnist"))
+
+    with pytest.raises(ValueError, match="invalid run status"):
+        finish_run(conn, run_id, status)
+
+    assert get_run(conn, run_id)["status"] == "RUNNING"
+
+
+def test_finish_run_unknown_id(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+
+    with pytest.raises(KeyError):
+        finish_run(conn, 99)
+
+
+def test_get_run_missing_returns_none(tmp_path):
+    assert get_run(connect(tmp_path / "exptrack.db"), 1) is None
+
+
+def test_list_runs_filters_and_orders_newest_first(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    mnist = get_or_create_experiment(conn, "mnist")
+    cifar = get_or_create_experiment(conn, "cifar")
+    a = create_run(conn, mnist)
+    b = create_run(conn, cifar)
+    c = create_run(conn, mnist)
+
+    assert [r["id"] for r in list_runs(conn)] == [c, b, a]
+    assert [r["id"] for r in list_runs(conn, mnist)] == [c, a]
+    assert [r["id"] for r in list_runs(conn, cifar)] == [b]
+    assert list_runs(conn, 999) == []

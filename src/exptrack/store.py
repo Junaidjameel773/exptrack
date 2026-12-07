@@ -96,3 +96,49 @@ def list_experiments(conn: sqlite3.Connection) -> list[dict]:
         """
     )
     return [dict(row) for row in rows]
+
+
+FINAL_STATUSES = ("FINISHED", "FAILED")
+_RUN_COLUMNS = "id, experiment_id, name, status, start_time, end_time"
+
+
+def create_run(conn: sqlite3.Connection, experiment_id: int, name: str | None = None) -> int:
+    """Start a run in ``experiment_id`` with status RUNNING and return its id.
+
+    Without a ``name`` the run is called ``run-<id>``.
+    """
+    cur = conn.execute(
+        "INSERT INTO runs (experiment_id, name) VALUES (?, ?)", (experiment_id, name or "")
+    )
+    run_id = cur.lastrowid
+    if not name:
+        conn.execute("UPDATE runs SET name = ? WHERE id = ?", (f"run-{run_id}", run_id))
+    conn.commit()
+    return run_id
+
+
+def finish_run(conn: sqlite3.Connection, run_id: int, status: str = "FINISHED") -> None:
+    """Set the final ``status`` (FINISHED or FAILED) and the end time of a run."""
+    if status not in FINAL_STATUSES:
+        raise ValueError(f"invalid run status {status!r}, expected FINISHED or FAILED")
+    cur = conn.execute(
+        f"UPDATE runs SET status = ?, end_time = {_NOW} WHERE id = ?", (status, run_id)
+    )
+    if cur.rowcount == 0:
+        raise KeyError(f"no run with id {run_id}")
+    conn.commit()
+
+
+def get_run(conn: sqlite3.Connection, run_id: int) -> dict | None:
+    """Return the run as a dict, or ``None`` if it does not exist."""
+    row = conn.execute(f"SELECT {_RUN_COLUMNS} FROM runs WHERE id = ?", (run_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> list[dict]:
+    """Return runs newest first, optionally only those in ``experiment_id``."""
+    rows = conn.execute(
+        f"SELECT {_RUN_COLUMNS} FROM runs WHERE ?1 IS NULL OR experiment_id = ?1 ORDER BY id DESC",
+        (experiment_id,),
+    )
+    return [dict(row) for row in rows]
