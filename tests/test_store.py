@@ -10,6 +10,8 @@ from exptrack.store import (
     get_run,
     list_experiments,
     list_runs,
+    log_param,
+    log_params,
 )
 
 TABLES = {"experiments", "runs", "params", "metrics", "tags"}
@@ -198,3 +200,69 @@ def test_list_runs_filters_and_orders_newest_first(tmp_path):
     assert [r["id"] for r in list_runs(conn, mnist)] == [c, a]
     assert [r["id"] for r in list_runs(conn, cifar)] == [b]
     assert list_runs(conn, 999) == []
+
+
+def new_run(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    return conn, create_run(conn, get_or_create_experiment(conn, "mnist"))
+
+
+def test_log_params_stored_as_text_and_readable(tmp_path):
+    conn, run_id = new_run(tmp_path)
+
+    log_param(conn, run_id, "optimizer", "adam")
+    log_params(conn, run_id, {"lr": 0.001, "batch_size": 64, "augment": True})
+
+    assert get_run(conn, run_id)["params"] == {
+        "augment": "True",
+        "batch_size": "64",
+        "lr": "0.001",
+        "optimizer": "adam",
+    }
+
+
+def test_new_run_has_no_params(tmp_path):
+    conn, run_id = new_run(tmp_path)
+
+    assert get_run(conn, run_id)["params"] == {}
+
+
+def test_relog_same_value_is_noop(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    log_param(conn, run_id, "lr", 0.001)
+
+    log_param(conn, run_id, "lr", 0.001)
+    log_params(conn, run_id, {"lr": "0.001"})
+
+    assert get_run(conn, run_id)["params"] == {"lr": "0.001"}
+
+
+def test_relog_different_value_raises_naming_key(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    log_param(conn, run_id, "lr", 0.001)
+
+    with pytest.raises(ValueError, match="'lr'"):
+        log_param(conn, run_id, "lr", 0.01)
+
+    assert get_run(conn, run_id)["params"] == {"lr": "0.001"}
+
+
+def test_log_params_is_atomic(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    log_param(conn, run_id, "lr", 0.001)
+
+    with pytest.raises(ValueError, match="'lr'"):
+        log_params(conn, run_id, {"batch_size": 64, "lr": 0.01, "epochs": 10})
+
+    assert get_run(conn, run_id)["params"] == {"lr": "0.001"}
+
+
+def test_params_are_per_run(tmp_path):
+    conn, first = new_run(tmp_path)
+    second = create_run(conn, get_or_create_experiment(conn, "mnist"))
+
+    log_param(conn, first, "lr", 0.001)
+    log_param(conn, second, "lr", 0.1)
+
+    assert get_run(conn, first)["params"] == {"lr": "0.001"}
+    assert get_run(conn, second)["params"] == {"lr": "0.1"}
