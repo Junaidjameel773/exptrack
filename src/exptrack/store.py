@@ -130,9 +130,12 @@ def finish_run(conn: sqlite3.Connection, run_id: int, status: str = "FINISHED") 
 
 
 def get_run(conn: sqlite3.Connection, run_id: int) -> dict | None:
-    """Return the run as a dict, or ``None`` if it does not exist."""
+    """Return the run as a dict with a ``params`` mapping, or ``None`` if it does not exist."""
     row = conn.execute(f"SELECT {_RUN_COLUMNS} FROM runs WHERE id = ?", (run_id,)).fetchone()
-    return dict(row) if row else None
+    if row is None:
+        return None
+    params = conn.execute("SELECT key, value FROM params WHERE run_id = ? ORDER BY key", (run_id,))
+    return dict(row) | {"params": dict(params.fetchall())}
 
 
 def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> list[dict]:
@@ -142,3 +145,31 @@ def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> lis
         (experiment_id,),
     )
     return [dict(row) for row in rows]
+
+
+def log_params(conn: sqlite3.Connection, run_id: int, params: dict) -> None:
+    """Store ``params`` for a run in one transaction; values are saved as text.
+
+    Re-logging a key with the same value is a no-op; a different value raises
+    ``ValueError`` and nothing from this call is written.
+    """
+    with conn:
+        for key, value in params.items():
+            value = str(value)
+            conn.execute(
+                "INSERT INTO params (run_id, key, value) VALUES (?, ?, ?) "
+                "ON CONFLICT (run_id, key) DO NOTHING",
+                (run_id, key, value),
+            )
+            stored = conn.execute(
+                "SELECT value FROM params WHERE run_id = ? AND key = ?", (run_id, key)
+            ).fetchone()["value"]
+            if stored != value:
+                raise ValueError(
+                    f"param {key!r} already logged as {stored!r}, cannot change it to {value!r}"
+                )
+
+
+def log_param(conn: sqlite3.Connection, run_id: int, key: str, value) -> None:
+    """Store a single param for a run; see ``log_params``."""
+    log_params(conn, run_id, {key: value})
