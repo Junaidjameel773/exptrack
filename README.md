@@ -20,7 +20,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Feature | Description | Status |
 | --- | --- | --- |
 | Health endpoint | `GET /health` returns service status and version | Done |
-| SQLite storage | Experiments, runs, params, metrics and tags in one file | In progress (schema, experiments done) |
+| SQLite storage | Experiments, runs, params, metrics and tags in one file | In progress (schema, experiments, run lifecycle done) |
 | Python API | `exptrack.start_run()`, `log_param()`, `log_metric()` with context manager | Planned |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Planned |
 | REST API | JSON endpoints for experiments, runs and metric series | Planned |
