@@ -14,6 +14,7 @@ from exptrack.store import (
     log_metric,
     log_param,
     log_params,
+    set_tag,
 )
 
 TABLES = {"experiments", "runs", "params", "metrics", "tags"}
@@ -330,3 +331,39 @@ def test_log_metric_rejects_nan(tmp_path):
 
     with pytest.raises(ValueError, match="NaN"):
         log_metric(conn, run_id, "loss", float("nan"))
+
+
+def test_tags_returned_with_run(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    assert get_run(conn, run_id)["tags"] == {}
+
+    set_tag(conn, run_id, "gpu", "a100")
+    set_tag(conn, run_id, "seed", 42)
+
+    assert get_run(conn, run_id)["tags"] == {"gpu": "a100", "seed": "42"}
+
+
+def test_set_tag_overwrites_single_row(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    set_tag(conn, run_id, "stage", "dev")
+
+    set_tag(conn, run_id, "stage", "prod")
+
+    assert get_run(conn, run_id)["tags"] == {"stage": "prod"}
+    assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 1
+
+
+def test_tags_are_per_run(tmp_path):
+    conn, first = new_run(tmp_path)
+    second = create_run(conn, get_or_create_experiment(conn, "mnist"))
+
+    set_tag(conn, first, "stage", "dev")
+
+    assert get_run(conn, second)["tags"] == {}
+
+
+def test_set_tag_unknown_run(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        set_tag(conn, 99, "stage", "dev")
