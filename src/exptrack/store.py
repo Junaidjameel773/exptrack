@@ -132,12 +132,13 @@ def finish_run(conn: sqlite3.Connection, run_id: int, status: str = "FINISHED") 
 
 
 def get_run(conn: sqlite3.Connection, run_id: int) -> dict | None:
-    """Return the run as a dict with a ``params`` mapping, or ``None`` if it does not exist."""
+    """Return the run as a dict with ``params`` and ``tags`` mappings, or ``None`` if missing."""
     row = conn.execute(f"SELECT {_RUN_COLUMNS} FROM runs WHERE id = ?", (run_id,)).fetchone()
     if row is None:
         return None
     params = conn.execute("SELECT key, value FROM params WHERE run_id = ? ORDER BY key", (run_id,))
-    return dict(row) | {"params": dict(params.fetchall())}
+    tags = conn.execute("SELECT key, value FROM tags WHERE run_id = ? ORDER BY key", (run_id,))
+    return dict(row) | {"params": dict(params.fetchall()), "tags": dict(tags.fetchall())}
 
 
 def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> list[dict]:
@@ -175,6 +176,16 @@ def log_params(conn: sqlite3.Connection, run_id: int, params: dict) -> None:
 def log_param(conn: sqlite3.Connection, run_id: int, key: str, value) -> None:
     """Store a single param for a run; see ``log_params``."""
     log_params(conn, run_id, {key: value})
+
+
+def set_tag(conn: sqlite3.Connection, run_id: int, key: str, value) -> None:
+    """Set a tag on a run, saved as text; setting an existing key overwrites its value."""
+    with conn:
+        conn.execute(
+            "INSERT INTO tags (run_id, key, value) VALUES (?, ?, ?) "
+            "ON CONFLICT (run_id, key) DO UPDATE SET value = excluded.value",
+            (run_id, key, str(value)),
+        )
 
 
 def log_metric(
