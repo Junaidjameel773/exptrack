@@ -6,10 +6,12 @@ from exptrack.store import (
     connect,
     create_run,
     finish_run,
+    get_metric_history,
     get_or_create_experiment,
     get_run,
     list_experiments,
     list_runs,
+    log_metric,
     log_param,
     log_params,
 )
@@ -266,3 +268,65 @@ def test_params_are_per_run(tmp_path):
 
     assert get_run(conn, first)["params"] == {"lr": "0.001"}
     assert get_run(conn, second)["params"] == {"lr": "0.1"}
+
+
+def test_log_metric_stores_point_with_timestamp(tmp_path):
+    conn, run_id = new_run(tmp_path)
+
+    log_metric(conn, run_id, "loss", 0.5, step=3)
+
+    row = conn.execute("SELECT run_id, key, value, step, timestamp FROM metrics").fetchone()
+    assert (row["run_id"], row["key"], row["value"], row["step"]) == (run_id, "loss", 0.5, 3)
+    assert row["timestamp"].endswith("Z")
+
+
+def test_log_metric_auto_increments_step_per_key(tmp_path):
+    conn, run_id = new_run(tmp_path)
+
+    log_metric(conn, run_id, "loss", 0.9)
+    log_metric(conn, run_id, "loss", 0.7)
+    log_metric(conn, run_id, "acc", 0.1)
+    log_metric(conn, run_id, "loss", 0.5, step=10)
+    log_metric(conn, run_id, "loss", 0.4)
+
+    assert [p["step"] for p in get_metric_history(conn, run_id, "loss")] == [0, 1, 10, 11]
+    assert [p["step"] for p in get_metric_history(conn, run_id, "acc")] == [0]
+
+
+def test_metric_history_ordered_by_step(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    for step, value in [(2, 0.3), (0, 0.9), (1, 0.6)]:
+        log_metric(conn, run_id, "loss", value, step=step)
+
+    history = get_metric_history(conn, run_id, "loss")
+
+    assert [(p["step"], p["value"]) for p in history] == [(0, 0.9), (1, 0.6), (2, 0.3)]
+    assert all(p["timestamp"] for p in history)
+
+
+def test_metric_history_is_per_run_and_key(tmp_path):
+    conn, first = new_run(tmp_path)
+    second = create_run(conn, get_or_create_experiment(conn, "mnist"))
+    log_metric(conn, first, "loss", 1)
+    log_metric(conn, second, "loss", 2)
+
+    assert [p["value"] for p in get_metric_history(conn, first, "loss")] == [1.0]
+    assert [p["step"] for p in get_metric_history(conn, second, "loss")] == [0]
+    assert get_metric_history(conn, first, "acc") == []
+
+
+@pytest.mark.parametrize("value", ["0.5", None, True, [1.0]])
+def test_log_metric_rejects_non_numeric(tmp_path, value):
+    conn, run_id = new_run(tmp_path)
+
+    with pytest.raises(TypeError, match="'loss'"):
+        log_metric(conn, run_id, "loss", value)
+
+    assert get_metric_history(conn, run_id, "loss") == []
+
+
+def test_log_metric_rejects_nan(tmp_path):
+    conn, run_id = new_run(tmp_path)
+
+    with pytest.raises(ValueError, match="NaN"):
+        log_metric(conn, run_id, "loss", float("nan"))

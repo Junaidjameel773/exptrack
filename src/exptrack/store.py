@@ -13,6 +13,8 @@ Every ``run_id`` foreign key uses ``ON DELETE CASCADE``, so deleting a run (or i
 experiment) removes its params, metrics and tags.
 """
 
+import math
+import numbers
 import os
 import sqlite3
 from pathlib import Path
@@ -173,3 +175,33 @@ def log_params(conn: sqlite3.Connection, run_id: int, params: dict) -> None:
 def log_param(conn: sqlite3.Connection, run_id: int, key: str, value) -> None:
     """Store a single param for a run; see ``log_params``."""
     log_params(conn, run_id, {key: value})
+
+
+def log_metric(
+    conn: sqlite3.Connection, run_id: int, key: str, value: float, step: int | None = None
+) -> None:
+    """Record one metric point with the current UTC timestamp.
+
+    Without a ``step`` the point gets the next step for ``key`` in this run (0 for the first).
+    Non-numeric values raise ``TypeError``; NaN raises ``ValueError``.
+    """
+    if not isinstance(value, numbers.Real) or isinstance(value, bool):
+        raise TypeError(f"metric {key!r} must be a number, got {type(value).__name__}")
+    if math.isnan(value):
+        raise ValueError(f"metric {key!r} is NaN")
+    with conn:
+        conn.execute(
+            "INSERT INTO metrics (run_id, key, value, step) VALUES (?1, ?2, ?3, COALESCE(?4, "
+            "(SELECT MAX(step) + 1 FROM metrics WHERE run_id = ?1 AND key = ?2), 0))",
+            (run_id, key, float(value), step),
+        )
+
+
+def get_metric_history(conn: sqlite3.Connection, run_id: int, key: str) -> list[dict]:
+    """Return the points of metric ``key`` for a run as dicts of step, value and timestamp,
+    ordered by step (then by logging order)."""
+    rows = conn.execute(
+        "SELECT step, value, timestamp FROM metrics WHERE run_id = ? AND key = ? ORDER BY step, id",
+        (run_id, key),
+    )
+    return [dict(row) for row in rows]
