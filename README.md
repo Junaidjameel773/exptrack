@@ -99,6 +99,8 @@ The run is marked `FINISHED` when the block exits, or `FAILED` if an exception e
 | `run.log_param(key, value)` / `run.log_params(dict)` | Log params, stored as text; changing a logged value raises `ValueError` | Done |
 | `run.log_metric(key, value, step=None)` | Log a metric point; without `step` it auto-increments per key | Done |
 | `run.set_tag(key, value)` | Set a tag, overwriting any previous value | Done |
+| `exptrack.log_param()`, `exptrack.log_metric()`, `exptrack.set_tag()` | Same as the `Run` methods, applied to the innermost active `start_run` block; `RuntimeError` if none | Done |
+| `exptrack.active_run()` | The innermost active `Run`; `RuntimeError` if none | Done |
 
 ### CLI (planned)
 
