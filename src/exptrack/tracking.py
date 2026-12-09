@@ -1,6 +1,9 @@
-"""Python logging API: ``start_run`` and the ``Run`` it returns."""
+"""Python logging API: ``start_run``, the ``Run`` it returns and helpers for the active run."""
 
 from exptrack import store
+
+# ponytail: one process-wide stack, not thread-local; use a ContextVar if runs ever span threads.
+_active_runs: list["Run"] = []
 
 
 class Run:
@@ -35,9 +38,11 @@ class Run:
         store.set_tag(self._conn, self.id, key, value)
 
     def __enter__(self) -> "Run":
+        _active_runs.append(self)
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        _active_runs.remove(self)
         store.finish_run(self._conn, self.id, "FAILED" if exc_type else "FINISHED")
         self._conn.close()
 
@@ -49,3 +54,25 @@ def start_run(experiment: str = "default", name: str | None = None) -> Run:
     in a ``with`` block so the run is marked FINISHED, or FAILED if an exception escapes.
     """
     return Run(experiment, name)
+
+
+def active_run() -> Run:
+    """Return the innermost run opened with ``with start_run()``; raise if there is none."""
+    if not _active_runs:
+        raise RuntimeError("no active run: call this inside a `with exptrack.start_run():` block")
+    return _active_runs[-1]
+
+
+def log_param(key: str, value) -> None:
+    """Log one param to the active run."""
+    active_run().log_param(key, value)
+
+
+def log_metric(key: str, value: float, step: int | None = None) -> None:
+    """Log one metric point to the active run."""
+    active_run().log_metric(key, value, step)
+
+
+def set_tag(key: str, value) -> None:
+    """Set a tag on the active run."""
+    active_run().set_tag(key, value)
