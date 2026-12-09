@@ -21,7 +21,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | --- | --- | --- |
 | Health endpoint | `GET /health` returns service status and version | Done |
 | SQLite storage | Experiments, runs, params, metrics and tags in one file | Done |
-| Python API | `exptrack.start_run()`, `log_param()`, `log_metric()` with context manager | Planned |
+| Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Planned |
 | REST API | JSON endpoints for experiments, runs and metric series | Planned |
 | Web dashboard | Browse experiments and runs in the browser | Planned |
@@ -78,16 +78,27 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | `GET` | `/api/runs/{id}` | Run detail with params and latest metrics | Planned |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting | Planned |
 
-### Python API (planned)
+### Python API
 
 ```python
 import exptrack
 
 with exptrack.start_run(experiment="mnist", name="baseline") as run:
     run.log_params({"lr": 1e-3, "batch_size": 64})
+    run.set_tag("gpu", "a100")
     for epoch in range(10):
         run.log_metric("loss", train_one_epoch(), step=epoch)
 ```
+
+The run is marked `FINISHED` when the block exits, or `FAILED` if an exception escapes (the exception is re-raised). Runs are written to `EXPTRACK_DB_PATH`.
+
+| Call | Description | Status |
+| --- | --- | --- |
+| `exptrack.start_run(experiment="default", name=None)` | Start a run (experiment created if missing); returns a `Run` | Done |
+| `run.id`, `run.experiment` | Run id and experiment name | Done |
+| `run.log_param(key, value)` / `run.log_params(dict)` | Log params, stored as text; changing a logged value raises `ValueError` | Done |
+| `run.log_metric(key, value, step=None)` | Log a metric point; without `step` it auto-increments per key | Done |
+| `run.set_tag(key, value)` | Set a tag, overwriting any previous value | Done |
 
 ### CLI (planned)
 
