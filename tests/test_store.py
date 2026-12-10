@@ -72,6 +72,25 @@ def test_deleting_run_cascades(tmp_path):
         assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
 
+def test_deleting_experiment_cascades_to_runs_and_their_data(tmp_path):
+    conn = connect(tmp_path / "exptrack.db")
+    mnist = get_or_create_experiment(conn, "mnist")
+    cifar = get_or_create_experiment(conn, "cifar")
+    doomed = create_run(conn, mnist)
+    kept = create_run(conn, cifar)
+    for run_id in (doomed, kept):
+        log_param(conn, run_id, "lr", 0.001)
+        log_metric(conn, run_id, "loss", 0.5)
+        set_tag(conn, run_id, "gpu", "a100")
+
+    conn.execute("DELETE FROM experiments WHERE id = ?", (mnist,))
+
+    assert [r["id"] for r in list_runs(conn)] == [kept]
+    for table in ("params", "metrics", "tags"):
+        rows = conn.execute(f"SELECT run_id FROM {table}").fetchall()
+        assert [row["run_id"] for row in rows] == [kept]
+
+
 def test_run_status_is_constrained(tmp_path):
     conn = connect(tmp_path / "exptrack.db")
     conn.execute("INSERT INTO experiments (name) VALUES ('mnist')")
