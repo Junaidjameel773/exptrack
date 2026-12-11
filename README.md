@@ -22,7 +22,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Health endpoint | `GET /health` returns service status and version | Done |
 | SQLite storage | Experiments, runs, params, metrics and tags in one file | Done |
 | Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
-| CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Planned |
+| CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | In progress |
 | REST API | JSON endpoints for experiments, runs and metric series | Planned |
 | Web dashboard | Browse experiments and runs in the browser | Planned |
 | Run comparison | Side-by-side param/metric diff of selected runs | Planned |
@@ -102,13 +102,22 @@ The run is marked `FINISHED` when the block exits, or `FAILED` if an exception e
 | `exptrack.log_param()`, `exptrack.log_metric()`, `exptrack.set_tag()` | Same as the `Run` methods, applied to the innermost active `start_run` block; `RuntimeError` if none | Done |
 | `exptrack.active_run()` | The innermost active `Run`; `RuntimeError` if none | Done |
 
-### CLI (planned)
+### CLI
 
 ```bash
-exptrack runs ls --experiment mnist
-exptrack runs compare 3 4
-exptrack serve
+exptrack --version
+exptrack --db path/to/exptrack.db runs ...
 ```
+
+| Command | Description | Status |
+| --- | --- | --- |
+| `exptrack --version` | Print the installed version | Done |
+| `exptrack --db PATH ...` | Use `PATH` as the database, overriding `EXPTRACK_DB_PATH` | Done |
+| `exptrack runs ls` | List runs | Planned |
+| `exptrack runs show ID` | Run detail | Planned |
+| `exptrack runs compare ID ID...` | Side-by-side param/metric diff | Planned |
+| `exptrack runs delete ID` | Delete a run | Planned |
+| `exptrack serve` | Start the API and dashboard server | Planned |
 
 ## Development
 
