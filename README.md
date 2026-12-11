@@ -117,7 +117,7 @@ ID  EXPERIMENT  NAME      STATUS    STARTED (UTC)        DURATION
 | `exptrack --db PATH ...` | Use `PATH` as the database, overriding `EXPTRACK_DB_PATH` | Done |
 | `exptrack runs ls [--experiment NAME] [--limit N]` | List runs newest first (default 20) as a table: id, experiment, name, status, start time, duration | Done |
 | `exptrack runs show ID` | Run metadata, params, tags and the latest value of every metric; unknown id exits 1 | Done |
-| `exptrack runs compare ID ID...` | Side-by-side param/metric diff | Planned |
+| `exptrack runs compare ID ID [ID...]` | One column per run, one row per param and latest metric; missing values shown as `-`, differing rows marked `*` | Done |
 | `exptrack runs delete ID` | Delete a run | Planned |
 | `exptrack serve` | Start the API and dashboard server | Planned |
 

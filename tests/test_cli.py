@@ -165,6 +165,51 @@ def test_runs_show_running_run_without_data(db, capsys):
     assert lines.count(["(none)"]) == 3
 
 
+def test_runs_compare_marks_differing_rows(db, capsys):
+    conn = store.connect(db)
+    first, second, third = _make_runs(conn, "mnist", 3)
+    store.log_params(conn, first, {"lr": 0.001, "batch_size": 64})
+    store.log_params(conn, second, {"lr": 0.0003, "batch_size": 64})
+    store.log_params(conn, third, {"lr": 0.001, "batch_size": 64, "seed": 1})
+    store.log_metric(conn, first, "loss", 0.9)
+    store.log_metric(conn, first, "loss", 0.5)
+    store.log_metric(conn, second, "loss", 0.5)
+    store.log_metric(conn, third, "loss", 0.5)
+    store.log_metric(conn, first, "acc", 0.8)
+    conn.close()
+
+    assert main(["runs", "compare", str(first), str(second), str(third)]) == 0
+    header, *rows = capsys.readouterr().out.splitlines()
+    assert header.split() == ["KEY", str(first), str(second), str(third)]
+    assert [row.split() for row in rows] == [
+        ["params.batch_size", "64", "64", "64"],
+        ["*", "params.lr", "0.001", "0.0003", "0.001"],
+        ["*", "params.seed", "-", "-", "1"],
+        ["*", "metrics.acc", "0.8", "-", "-"],
+        ["metrics.loss", "0.5", "0.5", "0.5"],
+    ]
+    # Unmarked rows keep the KEY column aligned with marked ones.
+    assert rows[0].index("params") == rows[1].index("params") == header.index("KEY")
+
+
+def test_runs_compare_requires_two_ids(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["runs", "compare", "1"])
+    assert exc.value.code == 2
+    assert "usage: exptrack runs compare" in capsys.readouterr().err
+
+
+def test_runs_compare_unknown_runs(db, capsys):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+    conn.close()
+
+    assert main(["runs", "compare", str(run_id), "41", "42"]) == 1
+    captured = capsys.readouterr()
+    assert "no run with id 41, 42" in captured.err
+    assert captured.out == ""
+
+
 def test_runs_show_unknown_run(capsys):
     assert main(["runs", "show", "42"]) == 1
     captured = capsys.readouterr()

@@ -66,6 +66,25 @@ def runs_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def runs_compare(args: argparse.Namespace) -> int:
+    run_ids = [args.first, *args.rest]
+    with closing(store.connect()) as conn:
+        runs = [store.get_run(conn, run_id) for run_id in run_ids]
+        missing = [str(run_id) for run_id, run in zip(run_ids, runs, strict=True) if run is None]
+        if missing:
+            print(f"error: no run with id {', '.join(missing)}", file=sys.stderr)
+            return 1
+        metrics = [store.latest_metrics(conn, run_id) for run_id in run_ids]
+    rows = []
+    for section, values in [("params", [run["params"] for run in runs]), ("metrics", metrics)]:
+        for key in sorted(set().union(*values)):
+            cells = [str(v[key]) if key in v else "-" for v in values]
+            marker = "*" if len(set(cells)) > 1 else " "
+            rows.append((marker, f"{section}.{key}", *cells))
+    _print_table((" ", "KEY", *map(str, run_ids)), rows)
+    return 0
+
+
 def runs_ls(args: argparse.Namespace) -> int:
     with closing(store.connect()) as conn:
         names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
@@ -118,6 +137,13 @@ def build_parser() -> argparse.ArgumentParser:
     show = runs_commands.add_parser("show", help="show params, tags and latest metrics of a run")
     show.add_argument("run_id", metavar="ID", type=int, help="run id")
     show.set_defaults(func=runs_show)
+
+    compare = runs_commands.add_parser(
+        "compare", help="compare params and latest metrics of two or more runs"
+    )
+    compare.add_argument("first", metavar="ID", type=int, help="run id")
+    compare.add_argument("rest", metavar="ID", type=int, nargs="+", help="more run ids")
+    compare.set_defaults(func=runs_compare)
     return parser
 
 
