@@ -105,15 +105,17 @@ The run is marked `FINISHED` when the block exits, or `FAILED` if an exception e
 ### CLI
 
 ```bash
-exptrack --version
-exptrack --db path/to/exptrack.db runs ...
+$ exptrack runs ls --experiment mnist
+ID  EXPERIMENT  NAME      STATUS    STARTED (UTC)        DURATION
+2   mnist       tuned-lr  RUNNING   2026-12-11 09:30:12  0:04:51
+1   mnist       baseline  FINISHED  2026-12-11 09:01:40  0:21:07
 ```
 
 | Command | Description | Status |
 | --- | --- | --- |
 | `exptrack --version` | Print the installed version | Done |
 | `exptrack --db PATH ...` | Use `PATH` as the database, overriding `EXPTRACK_DB_PATH` | Done |
-| `exptrack runs ls` | List runs | Planned |
+| `exptrack runs ls [--experiment NAME] [--limit N]` | List runs newest first (default 20) as a table: id, experiment, name, status, start time, duration | Done |
 | `exptrack runs show ID` | Run detail | Planned |
 | `exptrack runs compare ID ID...` | Side-by-side param/metric diff | Planned |
 | `exptrack runs delete ID` | Delete a run | Planned |
