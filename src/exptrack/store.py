@@ -216,3 +216,21 @@ def get_metric_history(conn: sqlite3.Connection, run_id: int, key: str) -> list[
         (run_id, key),
     )
     return [dict(row) for row in rows]
+
+
+def latest_metrics(conn: sqlite3.Connection, run_id: int) -> dict[str, float]:
+    """Return ``{key: value}`` with the latest value of every metric of a run, sorted by key.
+
+    Latest means the highest step; ties go to the point logged last.
+    """
+    rows = conn.execute(
+        """
+        SELECT key, value FROM metrics m
+        WHERE id = (SELECT id FROM metrics WHERE run_id = m.run_id AND key = m.key
+                    ORDER BY step DESC, id DESC LIMIT 1)
+          AND run_id = ?
+        ORDER BY key
+        """,
+        (run_id,),
+    )
+    return dict(rows.fetchall())

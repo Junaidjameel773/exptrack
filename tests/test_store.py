@@ -9,6 +9,7 @@ from exptrack.store import (
     get_metric_history,
     get_or_create_experiment,
     get_run,
+    latest_metrics,
     list_experiments,
     list_runs,
     log_metric,
@@ -343,6 +344,21 @@ def test_log_metric_rejects_non_numeric(tmp_path, value):
         log_metric(conn, run_id, "loss", value)
 
     assert get_metric_history(conn, run_id, "loss") == []
+
+
+def test_latest_metrics_uses_highest_step_then_last_logged(tmp_path):
+    conn, run_id = new_run(tmp_path)
+    other = create_run(conn, get_or_create_experiment(conn, "mnist"))
+    assert latest_metrics(conn, run_id) == {}
+
+    log_metric(conn, run_id, "loss", 0.3, step=5)
+    log_metric(conn, run_id, "loss", 0.9, step=1)
+    log_metric(conn, run_id, "acc", 0.1, step=2)
+    log_metric(conn, run_id, "acc", 0.2, step=2)
+    log_metric(conn, other, "loss", 7.0, step=99)
+
+    assert latest_metrics(conn, run_id) == {"acc": 0.2, "loss": 0.3}
+    assert list(latest_metrics(conn, run_id)) == ["acc", "loss"]
 
 
 def test_log_metric_rejects_nan(tmp_path):

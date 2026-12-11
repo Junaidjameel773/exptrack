@@ -117,3 +117,56 @@ def test_runs_ls_rejects_non_positive_limit(capsys):
         main(["runs", "ls", "--limit", "0"])
     assert exc.value.code == 2
     assert "must be at least 1" in capsys.readouterr().err
+
+
+def test_runs_show_all_sections(db, capsys):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+    store.log_params(conn, run_id, {"lr": 0.001, "batch_size": 64})
+    store.set_tag(conn, run_id, "gpu", "a100")
+    store.log_metric(conn, run_id, "loss", 0.9)
+    store.log_metric(conn, run_id, "loss", 0.25)
+    store.log_metric(conn, run_id, "acc", 0.8)
+    conn.execute(
+        "UPDATE runs SET start_time = '2026-01-02T03:04:05.000Z', "
+        "end_time = '2026-01-02T03:05:06.000Z', status = 'FINISHED' WHERE id = ?",
+        (run_id,),
+    )
+    conn.commit()
+    conn.close()
+
+    assert main(["runs", "show", str(run_id)]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == f"Run {run_id}: mnist-0"
+    lines = [line.split() for line in out.splitlines()]
+    assert ["experiment", "mnist"] in lines
+    assert ["status", "FINISHED"] in lines
+    assert ["started", "2026-01-02", "03:04:05", "UTC"] in lines
+    assert ["ended", "2026-01-02", "03:05:06", "UTC"] in lines
+    assert ["duration", "0:01:01"] in lines
+    assert out.index("Params") < out.index("Tags") < out.index("Metrics (latest)")
+    assert ["batch_size", "64"] in lines
+    assert ["lr", "0.001"] in lines
+    assert ["gpu", "a100"] in lines
+    assert ["loss", "0.25"] in lines
+    assert ["acc", "0.8"] in lines
+    assert ["loss", "0.9"] not in lines
+
+
+def test_runs_show_running_run_without_data(db, capsys):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+    conn.close()
+
+    assert main(["runs", "show", str(run_id)]) == 0
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert ["status", "RUNNING"] in lines
+    assert ["ended", "-"] in lines
+    assert lines.count(["(none)"]) == 3
+
+
+def test_runs_show_unknown_run(capsys):
+    assert main(["runs", "show", "42"]) == 1
+    captured = capsys.readouterr()
+    assert "no run with id 42" in captured.err
+    assert captured.out == ""
