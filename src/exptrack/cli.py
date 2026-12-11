@@ -30,6 +30,42 @@ def _duration(run: dict) -> str:
     return str(timedelta(seconds=max(0, int((end - start).total_seconds()))))
 
 
+def _timestamp(text: str) -> str:
+    return text[:19].replace("T", " ")
+
+
+def _print_section(title: str, items: dict) -> None:
+    print(f"\n{title}")
+    width = max(map(len, items), default=0)
+    for key, value in items.items():
+        print(f"  {key.ljust(width)}  {value}")
+    if not items:
+        print("  (none)")
+
+
+def runs_show(args: argparse.Namespace) -> int:
+    with closing(store.connect()) as conn:
+        run = store.get_run(conn, args.run_id)
+        if run is None:
+            print(f"error: no run with id {args.run_id}", file=sys.stderr)
+            return 1
+        names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
+        metrics = store.latest_metrics(conn, args.run_id)
+    print(f"Run {run['id']}: {run['name']}")
+    for key, value in [
+        ("experiment", names[run["experiment_id"]]),
+        ("status", run["status"]),
+        ("started", _timestamp(run["start_time"]) + " UTC"),
+        ("ended", _timestamp(run["end_time"]) + " UTC" if run["end_time"] else "-"),
+        ("duration", _duration(run)),
+    ]:
+        print(f"  {key.ljust(10)}  {value}")
+    _print_section("Params", run["params"])
+    _print_section("Tags", run["tags"])
+    _print_section("Metrics (latest)", metrics)
+    return 0
+
+
 def runs_ls(args: argparse.Namespace) -> int:
     with closing(store.connect()) as conn:
         names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
@@ -49,7 +85,7 @@ def runs_ls(args: argparse.Namespace) -> int:
             names[run["experiment_id"]],
             run["name"],
             run["status"],
-            run["start_time"][:19].replace("T", " "),
+            _timestamp(run["start_time"]),
             _duration(run),
         )
         for run in runs
@@ -78,6 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", metavar="N", type=_positive_int, default=20, help="max rows (default 20)"
     )
     ls.set_defaults(func=runs_ls)
+
+    show = runs_commands.add_parser("show", help="show params, tags and latest metrics of a run")
+    show.add_argument("run_id", metavar="ID", type=int, help="run id")
+    show.set_defaults(func=runs_show)
     return parser
 
 
