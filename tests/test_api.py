@@ -27,3 +27,73 @@ def test_experiments_with_run_counts(db):
     ]
     assert set(experiments[0]) == {"id", "name", "created_at", "run_count"}
     assert experiments[0]["created_at"].endswith("Z")
+
+
+def _seed_runs(db):
+    """mnist: run a (FINISHED, params/tags/metrics), run b (RUNNING); cifar: run c (FAILED)."""
+    conn = store.connect(db)
+    mnist = store.get_or_create_experiment(conn, "mnist")
+    cifar = store.get_or_create_experiment(conn, "cifar")
+    a = store.create_run(conn, mnist, "a")
+    store.log_params(conn, a, {"lr": 0.001, "batch_size": 64})
+    store.set_tag(conn, a, "gpu", "a100")
+    store.log_metric(conn, a, "loss", 0.9)
+    store.log_metric(conn, a, "loss", 0.4)
+    store.log_metric(conn, a, "acc", 0.8)
+    store.finish_run(conn, a)
+    b = store.create_run(conn, mnist, "b")
+    c = store.create_run(conn, cifar, "c")
+    store.finish_run(conn, c, "FAILED")
+    conn.close()
+    return a, b, c
+
+
+def test_runs_empty_db():
+    response = client.get("/api/runs")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_runs_newest_first_with_params_and_latest_metrics(db):
+    a, b, c = _seed_runs(db)
+
+    runs = client.get("/api/runs").json()
+    assert [run["id"] for run in runs] == [c, b, a]
+    run_a = runs[2]
+    assert run_a["name"] == "a"
+    assert run_a["experiment"] == "mnist"
+    assert run_a["status"] == "FINISHED"
+    assert run_a["end_time"] is not None
+    assert run_a["params"] == {"batch_size": "64", "lr": "0.001"}
+    assert run_a["tags"] == {"gpu": "a100"}
+    assert run_a["metrics"] == {"acc": 0.8, "loss": 0.4}
+    assert runs[1]["params"] == runs[1]["tags"] == runs[1]["metrics"] == {}
+    assert runs[1]["end_time"] is None
+
+
+def test_runs_filters(db):
+    a, b, c = _seed_runs(db)
+
+    def ids(**params):
+        response = client.get("/api/runs", params=params)
+        assert response.status_code == 200
+        return [run["id"] for run in response.json()]
+
+    assert ids(experiment="mnist") == [b, a]
+    assert ids(status="FAILED") == [c]
+    assert ids(experiment="mnist", status="FINISHED") == [a]
+    assert ids(experiment="cifar", status="RUNNING") == []
+    assert ids(limit=2) == [c, b]
+    assert ids(experiment="mnist", limit=1) == [b]
+
+
+def test_runs_unknown_experiment_returns_empty_list(db):
+    _seed_runs(db)
+    response = client.get("/api/runs", params={"experiment": "nope"})
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_runs_rejects_bad_status_and_limit():
+    assert client.get("/api/runs", params={"status": "DONE"}).status_code == 422
+    assert client.get("/api/runs", params={"limit": 0}).status_code == 422

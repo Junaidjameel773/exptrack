@@ -74,7 +74,7 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | --- | --- | --- | --- |
 | `GET` | `/health` | Service status and version | Done |
 | `GET` | `/api/experiments` | List experiments, oldest first: `id`, `name`, `created_at`, `run_count` (empty DB returns `[]`) | Done |
-| `GET` | `/api/runs` | List runs, filter by experiment | Planned |
+| `GET` | `/api/runs?experiment=&status=&limit=` | List runs newest first, each with `experiment`, `params`, `tags` and latest `metrics`; filter by experiment name and status (`RUNNING`, `FINISHED`, `FAILED`); unknown experiment returns `[]` | Done |
 | `GET` | `/api/runs/{id}` | Run detail with params and latest metrics | Planned |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting | Planned |
 
