@@ -23,7 +23,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | SQLite storage | Experiments, runs, params, metrics and tags in one file | Done |
 | Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Done |
-| REST API | JSON endpoints for experiments, runs and metric series | Planned |
+| REST API | JSON endpoints for experiments, runs and metric series | In progress |
 | Web dashboard | Browse experiments and runs in the browser | Planned |
 | Run comparison | Side-by-side param/metric diff of selected runs | Planned |
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Planned |
@@ -73,7 +73,7 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | Method | Path | Description | Status |
 | --- | --- | --- | --- |
 | `GET` | `/health` | Service status and version | Done |
-| `GET` | `/api/experiments` | List experiments | Planned |
+| `GET` | `/api/experiments` | List experiments, oldest first: `id`, `name`, `created_at`, `run_count` (empty DB returns `[]`) | Done |
 | `GET` | `/api/runs` | List runs, filter by experiment | Planned |
 | `GET` | `/api/runs/{id}` | Run detail with params and latest metrics | Planned |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting | Planned |
