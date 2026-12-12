@@ -22,7 +22,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Health endpoint | `GET /health` returns service status and version | Done |
 | SQLite storage | Experiments, runs, params, metrics and tags in one file | Done |
 | Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
-| CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | In progress |
+| CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Done |
 | REST API | JSON endpoints for experiments, runs and metric series | Planned |
 | Web dashboard | Browse experiments and runs in the browser | Planned |
 | Run comparison | Side-by-side param/metric diff of selected runs | Planned |
@@ -51,7 +51,7 @@ Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/Junaidjameel773/exptrack.git
 cd exptrack
 uv sync
-uv run uvicorn exptrack.app:app --reload
+uv run exptrack serve       # --host/--port, default 127.0.0.1:8000
 curl http://127.0.0.1:8000/health
 # {"status":"ok","version":"0.0.1"}
 ```
@@ -119,7 +119,7 @@ ID  EXPERIMENT  NAME      STATUS    STARTED (UTC)        DURATION
 | `exptrack runs show ID` | Run metadata, params, tags and the latest value of every metric; unknown id exits 1 | Done |
 | `exptrack runs compare ID ID [ID...]` | One column per run, one row per param and latest metric; missing values shown as `-`, differing rows marked `*` | Done |
 | `exptrack runs delete ID [ID...] [--yes]` | Delete runs with their params, metrics and tags after a `[y/N]` prompt (`--yes` skips it); unknown ids are reported, the rest still deleted, and the command exits 1 | Done |
-| `exptrack serve` | Start the API and dashboard server | Planned |
+| `exptrack serve [--host HOST] [--port PORT]` | Start the API and dashboard server with uvicorn (default `127.0.0.1:8000`, or `UVICORN_HOST` / `UVICORN_PORT`); `--db` is passed through to the app | Done |
 
 ## Development
 
