@@ -118,7 +118,7 @@ ID  EXPERIMENT  NAME      STATUS    STARTED (UTC)        DURATION
 | `exptrack runs ls [--experiment NAME] [--limit N]` | List runs newest first (default 20) as a table: id, experiment, name, status, start time, duration | Done |
 | `exptrack runs show ID` | Run metadata, params, tags and the latest value of every metric; unknown id exits 1 | Done |
 | `exptrack runs compare ID ID [ID...]` | One column per run, one row per param and latest metric; missing values shown as `-`, differing rows marked `*` | Done |
-| `exptrack runs delete ID` | Delete a run | Planned |
+| `exptrack runs delete ID [ID...] [--yes]` | Delete runs with their params, metrics and tags after a `[y/N]` prompt (`--yes` skips it); unknown ids are reported, the rest still deleted, and the command exits 1 | Done |
 | `exptrack serve` | Start the API and dashboard server | Planned |
 
 ## Development

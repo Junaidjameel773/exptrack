@@ -215,3 +215,80 @@ def test_runs_show_unknown_run(capsys):
     captured = capsys.readouterr()
     assert "no run with id 42" in captured.err
     assert captured.out == ""
+
+
+def _count(conn, table, run_id):
+    return conn.execute(f"SELECT COUNT(*) FROM {table} WHERE run_id = ?", (run_id,)).fetchone()[0]
+
+
+def test_runs_delete_yes_cascades(db, capsys):
+    conn = store.connect(db)
+    doomed, kept = _make_runs(conn, "mnist", 2)
+    for run_id in (doomed, kept):
+        store.log_param(conn, run_id, "lr", 0.1)
+        store.log_metric(conn, run_id, "loss", 0.5)
+        store.set_tag(conn, run_id, "gpu", "a100")
+
+    assert main(["runs", "delete", "--yes", str(doomed)]) == 0
+    assert f"Deleted 1 run(s): {doomed}" in capsys.readouterr().out
+    assert store.get_run(conn, doomed) is None
+    assert store.get_run(conn, kept) is not None
+    for table in ("params", "metrics", "tags"):
+        assert _count(conn, table, doomed) == 0
+        assert _count(conn, table, kept) == 1
+    conn.close()
+
+
+def test_runs_delete_prompts_and_aborts(db, capsys, monkeypatch):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+
+    assert main(["runs", "delete", str(run_id)]) == 1
+    assert "Aborted." in capsys.readouterr().out
+    assert store.get_run(conn, run_id) is not None
+    conn.close()
+
+
+def test_runs_delete_prompt_confirmed(db, monkeypatch):
+    conn = store.connect(db)
+    first, second = _make_runs(conn, "mnist", 2)
+    prompts = []
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or "y")
+
+    assert main(["runs", "delete", str(first), str(second)]) == 0
+    assert prompts == [f"Delete 2 run(s) ({first}, {second}) and all their data? [y/N] "]
+    assert store.list_runs(conn) == []
+    conn.close()
+
+
+def test_runs_delete_closed_stdin_aborts(db, monkeypatch):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+
+    def eof(prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert main(["runs", "delete", str(run_id)]) == 1
+    assert store.get_run(conn, run_id) is not None
+    conn.close()
+
+
+def test_runs_delete_unknown_ids_reported_others_deleted(db, capsys):
+    conn = store.connect(db)
+    [run_id] = _make_runs(conn, "mnist", 1)
+
+    assert main(["runs", "delete", "-y", "41", str(run_id), "42"]) == 1
+    captured = capsys.readouterr()
+    assert "no run with id 41, 42" in captured.err
+    assert f"Deleted 1 run(s): {run_id}" in captured.out
+    assert store.get_run(conn, run_id) is None
+    conn.close()
+
+
+def test_runs_delete_only_unknown_ids(capsys):
+    assert main(["runs", "delete", "-y", "42"]) == 1
+    captured = capsys.readouterr()
+    assert "no run with id 42" in captured.err
+    assert captured.out == ""
