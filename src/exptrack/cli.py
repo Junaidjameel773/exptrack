@@ -137,6 +137,16 @@ def runs_ls(args: argparse.Namespace) -> int:
     return 0
 
 
+def serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from exptrack.app import app
+
+    # --db already reached the app through EXPTRACK_DB_PATH, set in main().
+    uvicorn.run(app, host=args.host, port=args.port)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="exptrack", description="Lightweight ML experiment tracker."
@@ -173,6 +183,20 @@ def build_parser() -> argparse.ArgumentParser:
     delete.add_argument("run_ids", metavar="ID", type=int, nargs="+", help="run ids")
     delete.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     delete.set_defaults(func=runs_delete)
+
+    server = commands.add_parser("serve", help="start the API and dashboard server")
+    server.add_argument(
+        "--host",
+        default=os.environ.get("UVICORN_HOST", "127.0.0.1"),
+        help="bind host (default %(default)s, or UVICORN_HOST)",
+    )
+    server.add_argument(
+        "--port",
+        type=int,
+        default=os.environ.get("UVICORN_PORT", 8000),
+        help="bind port (default %(default)s, or UVICORN_PORT)",
+    )
+    server.set_defaults(func=serve)
     return parser
 
 

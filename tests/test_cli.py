@@ -287,6 +287,36 @@ def test_runs_delete_unknown_ids_reported_others_deleted(db, capsys):
     conn.close()
 
 
+@pytest.fixture
+def uvicorn_calls(monkeypatch):
+    calls = []
+    monkeypatch.setattr("uvicorn.run", lambda app, **kwargs: calls.append((app, kwargs)))
+    monkeypatch.delenv("UVICORN_HOST", raising=False)
+    monkeypatch.delenv("UVICORN_PORT", raising=False)
+    return calls
+
+
+def test_serve_defaults(uvicorn_calls):
+    from exptrack.app import app
+
+    assert main(["serve"]) == 0
+    assert uvicorn_calls == [(app, {"host": "127.0.0.1", "port": 8000})]
+
+
+def test_serve_host_port_and_db(tmp_path, uvicorn_calls):
+    other = str(tmp_path / "other.db")
+    assert main(["--db", other, "serve", "--host", "0.0.0.0", "--port", "9000"]) == 0
+    assert uvicorn_calls[0][1] == {"host": "0.0.0.0", "port": 9000}
+    assert os.environ["EXPTRACK_DB_PATH"] == other
+
+
+def test_serve_reads_uvicorn_env(uvicorn_calls, monkeypatch):
+    monkeypatch.setenv("UVICORN_HOST", "10.0.0.1")
+    monkeypatch.setenv("UVICORN_PORT", "8123")
+    assert main(["serve"]) == 0
+    assert uvicorn_calls[0][1] == {"host": "10.0.0.1", "port": 8123}
+
+
 def test_runs_delete_only_unknown_ids(capsys):
     assert main(["runs", "delete", "-y", "42"]) == 1
     captured = capsys.readouterr()
