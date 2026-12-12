@@ -150,6 +150,12 @@ def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> lis
     return [dict(row) for row in rows]
 
 
+def delete_run(conn: sqlite3.Connection, run_id: int) -> bool:
+    """Delete a run with its params, metrics and tags; return ``False`` if it did not exist."""
+    with conn:
+        return conn.execute("DELETE FROM runs WHERE id = ?", (run_id,)).rowcount > 0
+
+
 def log_params(conn: sqlite3.Connection, run_id: int, params: dict) -> None:
     """Store ``params`` for a run in one transaction; values are saved as text.
 

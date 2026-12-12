@@ -85,6 +85,30 @@ def runs_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def runs_delete(args: argparse.Namespace) -> int:
+    run_ids = list(dict.fromkeys(args.run_ids))
+    with closing(store.connect()) as conn:
+        found = [run_id for run_id in run_ids if store.get_run(conn, run_id) is not None]
+        missing = [str(run_id) for run_id in run_ids if run_id not in found]
+        if missing:
+            print(f"error: no run with id {', '.join(missing)}", file=sys.stderr)
+        if not found:
+            return 1
+        ids = ", ".join(map(str, found))
+        if not args.yes:
+            try:
+                answer = input(f"Delete {len(found)} run(s) ({ids}) and all their data? [y/N] ")
+            except EOFError:  # stdin closed, e.g. piped from /dev/null
+                answer = ""
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Aborted.")
+                return 1
+        for run_id in found:
+            store.delete_run(conn, run_id)
+    print(f"Deleted {len(found)} run(s): {ids}")
+    return 1 if missing else 0
+
+
 def runs_ls(args: argparse.Namespace) -> int:
     with closing(store.connect()) as conn:
         names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
@@ -144,6 +168,11 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("first", metavar="ID", type=int, help="run id")
     compare.add_argument("rest", metavar="ID", type=int, nargs="+", help="more run ids")
     compare.set_defaults(func=runs_compare)
+
+    delete = runs_commands.add_parser("delete", help="delete runs with their params and metrics")
+    delete.add_argument("run_ids", metavar="ID", type=int, nargs="+", help="run ids")
+    delete.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
+    delete.set_defaults(func=runs_delete)
     return parser
 
 
