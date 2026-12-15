@@ -60,6 +60,22 @@ def get_run(run_id: int) -> dict:
     return run | {"metric_keys": list(run["metrics"])}
 
 
+# `:path` so keys like "train/loss" work.
+@app.get("/api/runs/{run_id}/metrics/{key:path}")
+def get_metric_series(run_id: int, key: str) -> list[dict]:
+    """Every point of metric ``key`` as ``{step, value, timestamp}``, ordered by step.
+
+    An unknown run or a key the run never logged returns 404.
+    """
+    with closing(store.connect()) as conn:
+        if store.get_run(conn, run_id) is None:
+            raise HTTPException(status_code=404, detail=f"run {run_id} not found")
+        points = store.get_metric_history(conn, run_id, key)
+    if not points:
+        raise HTTPException(status_code=404, detail=f"run {run_id} has no metric {key!r}")
+    return points
+
+
 def _run_detail(conn, run_id: int, names: dict[int, str]) -> dict:
     run = store.get_run(conn, run_id)
     return run | {
