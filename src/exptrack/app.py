@@ -3,7 +3,7 @@
 from contextlib import closing
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 
 from exptrack import __version__, store
 
@@ -44,6 +44,20 @@ def list_runs(
         ids = [run["id"] for run in runs if status in (None, run["status"])][:limit]
         # ponytail: a few queries per run; fine locally, batch them if run lists get big.
         return [_run_detail(conn, run_id, names) for run_id in ids]
+
+
+@app.get("/api/runs/{run_id}")
+def get_run(run_id: int) -> dict:
+    """One run with its experiment name, params, tags, latest metrics and sorted metric keys.
+
+    An unknown id returns 404.
+    """
+    with closing(store.connect()) as conn:
+        if store.get_run(conn, run_id) is None:
+            raise HTTPException(status_code=404, detail=f"run {run_id} not found")
+        names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
+        run = _run_detail(conn, run_id, names)
+    return run | {"metric_keys": list(run["metrics"])}
 
 
 def _run_detail(conn, run_id: int, names: dict[int, str]) -> dict:

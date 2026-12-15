@@ -75,8 +75,26 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | `GET` | `/health` | Service status and version | Done |
 | `GET` | `/api/experiments` | List experiments, oldest first: `id`, `name`, `created_at`, `run_count` (empty DB returns `[]`) | Done |
 | `GET` | `/api/runs?experiment=&status=&limit=` | List runs newest first, each with `experiment`, `params`, `tags` and latest `metrics`; filter by experiment name and status (`RUNNING`, `FINISHED`, `FAILED`); unknown experiment returns `[]` | Done |
-| `GET` | `/api/runs/{id}` | Run detail with params and latest metrics | Planned |
+| `GET` | `/api/runs/{id}` | Run detail: metadata, `experiment`, `params`, `tags`, latest `metrics` and sorted `metric_keys` (shape below); unknown id returns 404 `{"detail": "run 7 not found"}` | Done |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting | Planned |
+
+`GET /api/runs/1` response:
+
+```json
+{
+  "id": 1,
+  "experiment_id": 1,
+  "experiment": "mnist",
+  "name": "baseline",
+  "status": "FINISHED",
+  "start_time": "2026-12-11T09:01:40.123Z",
+  "end_time": "2026-12-11T09:22:47.456Z",
+  "params": {"batch_size": "64", "lr": "0.001"},
+  "tags": {"gpu": "a100"},
+  "metrics": {"acc": 0.97, "loss": 0.08},
+  "metric_keys": ["acc", "loss"]
+}
+```
 
 ### Python API
 
