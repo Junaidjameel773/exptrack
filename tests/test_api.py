@@ -128,6 +128,48 @@ def test_run_detail_rejects_non_integer_id():
     assert client.get("/api/runs/abc").status_code == 422
 
 
+def test_metric_series_ordered_by_step(db):
+    conn = store.connect(db)
+    run = store.create_run(conn, store.get_or_create_experiment(conn, "mnist"))
+    store.log_metric(conn, run, "loss", 0.5, step=2)
+    store.log_metric(conn, run, "loss", 0.9, step=0)
+    store.log_metric(conn, run, "loss", 0.7, step=1)
+    store.log_metric(conn, run, "acc", 0.1)
+    conn.close()
+
+    response = client.get(f"/api/runs/{run}/metrics/loss")
+    assert response.status_code == 200
+    points = response.json()
+    assert [(p["step"], p["value"]) for p in points] == [(0, 0.9), (1, 0.7), (2, 0.5)]
+    assert set(points[0]) == {"step", "value", "timestamp"}
+    assert points[0]["timestamp"].endswith("Z")
+
+
+def test_metric_series_key_with_slash(db):
+    conn = store.connect(db)
+    run = store.create_run(conn, store.get_or_create_experiment(conn, "mnist"))
+    store.log_metric(conn, run, "train/loss", 0.3)
+    conn.close()
+
+    points = client.get(f"/api/runs/{run}/metrics/train/loss").json()
+    assert [(p["step"], p["value"]) for p in points] == [(0, 0.3)]
+
+
+def test_metric_series_unknown_run_or_key_returns_404(db):
+    a, b, c = _seed_runs(db)
+
+    response = client.get("/api/runs/999/metrics/loss")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "run 999 not found"}
+
+    response = client.get(f"/api/runs/{a}/metrics/nope")
+    assert response.status_code == 404
+    assert response.json() == {"detail": f"run {a} has no metric 'nope'"}
+
+    # The key exists on another run, but not on this one.
+    assert client.get(f"/api/runs/{b}/metrics/loss").status_code == 404
+
+
 def test_runs_rejects_bad_status_and_limit():
     assert client.get("/api/runs", params={"status": "DONE"}).status_code == 422
     assert client.get("/api/runs", params={"limit": 0}).status_code == 422
