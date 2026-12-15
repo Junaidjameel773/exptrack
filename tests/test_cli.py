@@ -3,6 +3,7 @@ import subprocess
 
 import pytest
 
+import exptrack
 from exptrack import __version__, store
 from exptrack.cli import main
 
@@ -315,6 +316,52 @@ def test_serve_reads_uvicorn_env(uvicorn_calls, monkeypatch):
     monkeypatch.setenv("UVICORN_PORT", "8123")
     assert main(["serve"]) == 0
     assert uvicorn_calls[0][1] == {"host": "10.0.0.1", "port": 8123}
+
+
+def test_runs_from_python_api(capsys):
+    with exptrack.start_run(experiment="mnist", name="baseline") as ok:
+        ok.log_params({"lr": 0.001})
+        ok.log_metric("loss", 0.9)
+        ok.log_metric("loss", 0.2)
+    with pytest.raises(RuntimeError), exptrack.start_run(experiment="mnist", name="broken") as bad:
+        bad.log_param("lr", 0.1)
+        raise RuntimeError("diverged")
+
+    assert main(["runs", "ls"]) == 0
+    rows = [line.split()[:4] for line in capsys.readouterr().out.splitlines()[1:]]
+    assert rows == [
+        [str(bad.id), "mnist", "broken", "FAILED"],
+        [str(ok.id), "mnist", "baseline", "FINISHED"],
+    ]
+
+    assert main(["runs", "show", str(bad.id)]) == 0
+    lines = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert ["status", "FAILED"] in lines
+    assert ["lr", "0.1"] in lines
+
+    assert main(["runs", "compare", str(ok.id), str(bad.id)]) == 0
+    rows = [row.split() for row in capsys.readouterr().out.splitlines()[1:]]
+    assert rows == [["*", "params.lr", "0.001", "0.1"], ["*", "metrics.loss", "0.2", "-"]]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["nope"],
+        ["runs", "nope"],
+        ["runs", "show"],
+        ["runs", "show", "abc"],
+        ["runs", "compare", "1", "abc"],
+        ["runs", "delete"],
+        ["runs", "delete", "-y", "abc"],
+        ["serve", "--port", "abc"],
+    ],
+)
+def test_usage_errors_exit_2(argv, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert exc.value.code == 2
+    assert "error:" in capsys.readouterr().err
 
 
 def test_runs_delete_only_unknown_ids(capsys):
