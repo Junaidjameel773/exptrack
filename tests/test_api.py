@@ -94,6 +94,40 @@ def test_runs_unknown_experiment_returns_empty_list(db):
     assert response.json() == []
 
 
+def test_run_detail(db):
+    a, b, c = _seed_runs(db)
+
+    response = client.get(f"/api/runs/{a}")
+    assert response.status_code == 200
+    run = response.json()
+    assert run["id"] == a
+    assert run["name"] == "a"
+    assert run["experiment"] == "mnist"
+    assert run["status"] == "FINISHED"
+    assert run["start_time"].endswith("Z")
+    assert run["end_time"].endswith("Z")
+    assert run["params"] == {"batch_size": "64", "lr": "0.001"}
+    assert run["tags"] == {"gpu": "a100"}
+    assert run["metrics"] == {"acc": 0.8, "loss": 0.4}
+    assert run["metric_keys"] == ["acc", "loss"]
+
+    empty = client.get(f"/api/runs/{b}").json()
+    assert empty["metrics"] == {}
+    assert empty["metric_keys"] == []
+    assert empty["end_time"] is None
+
+
+def test_run_detail_unknown_id_returns_404(db):
+    _seed_runs(db)
+    response = client.get("/api/runs/999")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "run 999 not found"}
+
+
+def test_run_detail_rejects_non_integer_id():
+    assert client.get("/api/runs/abc").status_code == 422
+
+
 def test_runs_rejects_bad_status_and_limit():
     assert client.get("/api/runs", params={"status": "DONE"}).status_code == 422
     assert client.get("/api/runs", params={"limit": 0}).status_code == 422
