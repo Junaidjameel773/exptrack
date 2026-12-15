@@ -120,6 +120,15 @@ def test_runs_ls_rejects_non_positive_limit(capsys):
     assert "must be at least 1" in capsys.readouterr().err
 
 
+def test_runs_ls_rejects_non_integer_limit(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["runs", "ls", "--limit", "abc"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "argument --limit: invalid int value: 'abc'" in err
+    assert "_positive_int" not in err
+
+
 def test_runs_show_all_sections(db, capsys):
     conn = store.connect(db)
     [run_id] = _make_runs(conn, "mnist", 1)
