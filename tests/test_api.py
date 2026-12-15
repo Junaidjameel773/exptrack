@@ -52,6 +52,15 @@ def test_experiments_with_run_counts(db):
     assert experiments[0]["created_at"].endswith("Z")
 
 
+def test_experiments_from_python_api(seeded):
+    experiments = client.get("/api/experiments").json()
+    assert [(e["name"], e["run_count"]) for e in experiments] == [("mnist", 2), ("cifar", 1)]
+
+
+def test_unknown_api_path_returns_404():
+    assert client.get("/api/nope").status_code == 404
+
+
 def test_runs_empty_db():
     response = client.get("/api/runs")
     assert response.status_code == 200
@@ -127,6 +136,13 @@ def test_run_detail(seeded):
     assert empty["end_time"] is None
 
 
+def test_run_detail_matches_list_entry(seeded):
+    for listed in client.get("/api/runs").json():
+        detail = client.get(f"/api/runs/{listed['id']}").json()
+        assert detail.pop("metric_keys") == list(listed["metrics"])
+        assert detail == listed
+
+
 def test_run_detail_unknown_id_returns_404(seeded):
     response = client.get("/api/runs/999")
     assert response.status_code == 404
@@ -135,6 +151,12 @@ def test_run_detail_unknown_id_returns_404(seeded):
 
 def test_run_detail_rejects_non_integer_id():
     assert client.get("/api/runs/abc").status_code == 422
+
+
+def test_metric_series_auto_steps(seeded):
+    a, b, c = seeded
+    points = client.get(f"/api/runs/{a}/metrics/loss").json()
+    assert [(p["step"], p["value"]) for p in points] == [(0, 0.9), (1, 0.4)]
 
 
 def test_metric_series_ordered_by_step():
