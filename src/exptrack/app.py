@@ -49,6 +49,18 @@ def experiment_page(request: Request, name: str):
     return templates.TemplateResponse(request, "experiment.html", context)
 
 
+@app.get("/runs/{run_id}", response_class=HTMLResponse, include_in_schema=False)
+def run_page(request: Request, run_id: int):
+    """One run: metadata, params and tags tables and a chart per metric (drawn client-side)."""
+    with closing(store.connect()) as conn:
+        if store.get_run(conn, run_id) is None:
+            return _not_found(request, f"No run with id {run_id}.")
+        names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
+        run = _run_detail(conn, run_id, names)
+    run["duration"] = store.duration(run)
+    return templates.TemplateResponse(request, "run.html", {"run": run})
+
+
 def _not_found(request: Request, message: str) -> HTMLResponse:
     return templates.TemplateResponse(request, "404.html", {"message": message}, status_code=404)
 

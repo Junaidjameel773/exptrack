@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.id }}{% endblock %}
+{% block content %}
+<h1>Run {{ run.id }}: {{ run.name }}</h1>
+<table>
+  <tr><th>Experiment</th><td><a href="/experiments/{{ run.experiment | urlencode }}">{{ run.experiment }}</a></td></tr>
+  <tr><th>Status</th><td><span class="badge {{ run.status | lower }}">{{ run.status }}</span></td></tr>
+  <tr><th>Started (UTC)</th><td>{{ run.start_time[:19] | replace("T", " ") }}</td></tr>
+  <tr><th>Ended (UTC)</th><td>{{ run.end_time[:19] | replace("T", " ") if run.end_time else "-" }}</td></tr>
+  <tr><th>Duration</th><td>{{ run.duration }}</td></tr>
+</table>
+
+{% for title, items in [("Params", run.params), ("Tags", run.tags)] %}
+<h2>{{ title }}</h2>
+{% if items %}
+<table>
+  {% for key, value in items.items() %}<tr><th>{{ key }}</th><td>{{ value }}</td></tr>{% endfor %}
+</table>
+{% else %}
+<p class="empty">No {{ title | lower }} logged.</p>
+{% endif %}
+{% endfor %}
+
+<h2>Metrics</h2>
+{% if run.metrics %}
+{% for key in run.metrics %}
+<div class="chart" data-key="{{ key }}"></div>
+{% endfor %}
+{% else %}
+<p class="empty">No metrics logged for this run.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if run.metrics %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script>
+  // Keys may contain "/" (train/loss): encode each path segment, keep the slashes.
+  const metricUrl = (key) =>
+    "/api/runs/{{ run.id }}/metrics/" + key.split("/").map(encodeURIComponent).join("/");
+
+  async function plot(div) {
+    const key = div.dataset.key;
+    const points = await (await fetch(metricUrl(key))).json();
+    const trace = {
+      x: points.map((p) => p.step),
+      y: points.map((p) => p.value),
+      mode: "lines+markers",
+      name: key,
+    };
+    const layout = {
+      title: { text: key },
+      xaxis: { title: { text: "step" } },
+      yaxis: { title: { text: "value" } },
+      height: 320,
+      margin: { t: 40, r: 20 },
+    };
+    Plotly.react(div, [trace], layout, { responsive: true });
+  }
+
+  document.querySelectorAll(".chart").forEach(plot);
+</script>
+{% endif %}
+{% endblock %}
