@@ -103,7 +103,7 @@ Run `exptrack serve` and open http://127.0.0.1:8000/. Pages are server-rendered 
 | Path | Page | Status |
 | --- | --- | --- |
 | `/` | Experiments with run counts, each linking to its runs page; works without JavaScript | Done |
-| `/experiments/{name}` | Runs table for one experiment | Planned |
+| `/experiments/{name}` | Runs newest first: status badge, duration, every param and latest metric; click a header to sort, tick 2+ runs and press Compare; unknown name shows a 404 page | Done |
 | `/runs/{id}` | Run detail with Plotly metric charts | Planned |
 | `/compare?ids=1,2` | Params diff and overlaid metric curves | Planned |
 

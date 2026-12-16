@@ -4,7 +4,6 @@ import argparse
 import os
 import sys
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
 
 from exptrack import __version__, store
 
@@ -25,13 +24,6 @@ def _print_table(headers: tuple[str, ...], rows: list[tuple[str, ...]]) -> None:
     for row in (headers, *rows):
         cells = (cell.ljust(width) for cell, width in zip(row, widths, strict=True))
         print("  ".join(cells).rstrip())
-
-
-def _duration(run: dict) -> str:
-    """Elapsed time as H:MM:SS, up to now for a run that is still RUNNING."""
-    start = datetime.fromisoformat(run["start_time"])
-    end = datetime.fromisoformat(run["end_time"]) if run["end_time"] else datetime.now(UTC)
-    return str(timedelta(seconds=max(0, int((end - start).total_seconds()))))
 
 
 def _timestamp(text: str) -> str:
@@ -61,7 +53,7 @@ def runs_show(args: argparse.Namespace) -> int:
         ("status", run["status"]),
         ("started", _timestamp(run["start_time"]) + " UTC"),
         ("ended", _timestamp(run["end_time"]) + " UTC" if run["end_time"] else "-"),
-        ("duration", _duration(run)),
+        ("duration", str(store.duration(run))),
     ]:
         print(f"  {key.ljust(10)}  {value}")
     _print_section("Params", run["params"])
@@ -133,7 +125,7 @@ def runs_ls(args: argparse.Namespace) -> int:
             run["name"],
             run["status"],
             _timestamp(run["start_time"]),
-            _duration(run),
+            str(store.duration(run)),
         )
         for run in runs
     ]

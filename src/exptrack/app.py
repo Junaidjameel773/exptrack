@@ -27,6 +27,32 @@ def home(request: Request):
     return templates.TemplateResponse(request, "index.html", {"experiments": experiments})
 
 
+# `:path` so names containing "/" work.
+@app.get("/experiments/{name:path}", response_class=HTMLResponse, include_in_schema=False)
+def experiment_page(request: Request, name: str):
+    """Runs of one experiment, newest first, with duration, params and latest metrics."""
+    with closing(store.connect()) as conn:
+        names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
+        experiment_id = next((i for i, n in names.items() if n == name), None)
+        if experiment_id is None:
+            return _not_found(request, f"No experiment named {name!r}.")
+        runs = [_run_detail(conn, r["id"], names) for r in store.list_runs(conn, experiment_id)]
+    for run in runs:
+        run["duration"] = store.duration(run)
+    context = {
+        "experiment": name,
+        "runs": runs,
+        # ponytail: every param key as a column; pick "key" params if tables get too wide.
+        "param_keys": sorted({key for run in runs for key in run["params"]}),
+        "metric_keys": sorted({key for run in runs for key in run["metrics"]}),
+    }
+    return templates.TemplateResponse(request, "experiment.html", context)
+
+
+def _not_found(request: Request, message: str) -> HTMLResponse:
+    return templates.TemplateResponse(request, "404.html", {"message": message}, status_code=404)
+
+
 # ponytail: one connection per request; SQLite opens in well under a millisecond.
 @app.get("/api/experiments")
 def list_experiments() -> list[dict]:
