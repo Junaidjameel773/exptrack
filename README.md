@@ -25,8 +25,8 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Done |
 | REST API | JSON endpoints for experiments, runs and metric series | Done |
 | Web dashboard | Browse experiments and runs in the browser | In progress |
-| Run comparison | Side-by-side param/metric diff of selected runs | Planned |
-| Metric plots | Interactive Plotly training curves, overlaid across runs | In progress |
+| Run comparison | Side-by-side param/metric diff of selected runs | Done |
+| Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
 | Export | Runs to CSV / JSON | Planned |
 
 ## Architecture
@@ -105,7 +105,7 @@ Run `exptrack serve` and open http://127.0.0.1:8000/. Pages are server-rendered 
 | `/` | Experiments with run counts, each linking to its runs page; works without JavaScript | Done |
 | `/experiments/{name}` | Runs newest first: status badge, duration, every param and latest metric; click a header to sort, tick 2+ runs and press Compare; unknown name shows a 404 page | Done |
 | `/runs/{id}` | Run metadata, params and tags, plus one Plotly step-vs-value chart per metric (Plotly.js from CDN, data from the metric series endpoint); unknown id shows a 404 page | Done |
-| `/compare?ids=1,2` | Params diff and overlaid metric curves | Planned |
+| `/compare?ids=1,2,3` | Params table with differing rows highlighted, then one chart per metric key (union across runs) with a trace per run, legend by run name; also accepts `?ids=1&ids=2`; fewer than two or non-integer ids give a 400 page, unknown ids a 404 page | Done |
 
 ### Python API
 

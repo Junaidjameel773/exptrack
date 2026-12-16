@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Compare runs{% endblock %}
+{% block content %}
+<h1>Compare runs</h1>
+<h2>Params</h2>
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      {% for run in runs %}
+      <th><a href="/runs/{{ run.id }}">{{ run.name }}</a> (#{{ run.id }})<br><small>{{ run.experiment }} · {{ run.status }}</small></th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for key, values, differs in params %}
+    <tr{% if differs %} class="diff"{% endif %}>
+      <th>{{ key }}</th>
+      {% for value in values %}<td>{{ value }}</td>{% endfor %}
+    </tr>
+    {% else %}
+    <tr><td class="empty" colspan="{{ runs | length + 1 }}">No params logged for these runs.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Metrics</h2>
+{% for key in metric_keys %}
+<div class="chart" data-key="{{ key }}"></div>
+{% else %}
+<p class="empty">No metrics logged for these runs.</p>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+{% if metric_keys %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script>
+  const runs = {{ chart_runs | tojson }};
+  // Keys may contain "/" (train/loss): encode each path segment, keep the slashes.
+  const metricUrl = (runId, key) =>
+    `/api/runs/${runId}/metrics/` + key.split("/").map(encodeURIComponent).join("/");
+
+  async function plot(div) {
+    const key = div.dataset.key;
+    // Only runs that logged this key get a trace, so non-overlapping keys still chart.
+    const traces = await Promise.all(
+      runs.filter((run) => run.keys.includes(key)).map(async (run) => {
+        const points = await (await fetch(metricUrl(run.id, key))).json();
+        return {
+          x: points.map((p) => p.step),
+          y: points.map((p) => p.value),
+          mode: "lines+markers",
+          name: `${run.name} (#${run.id})`,
+        };
+      })
+    );
+    const layout = {
+      title: { text: key },
+      xaxis: { title: { text: "step" } },
+      yaxis: { title: { text: "value" } },
+      showlegend: true,
+      height: 340,
+      margin: { t: 40, r: 20 },
+    };
+    Plotly.react(div, traces, layout, { responsive: true });
+  }
+
+  document.querySelectorAll(".chart").forEach(plot);
+</script>
+{% endif %}
+{% endblock %}
