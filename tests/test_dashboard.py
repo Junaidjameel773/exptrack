@@ -97,6 +97,45 @@ def test_experiment_page_unknown_name_returns_404_page():
     assert "No experiment named &#39;nope&#39;." in response.text
 
 
+def test_run_page_shows_metadata_params_tags_and_chart_per_metric():
+    with exptrack.start_run(experiment="mnist", name="baseline") as run:
+        run.log_params({"lr": 0.001})
+        run.set_tag("gpu", "a100")
+        run.log_metric("train/loss", 0.9)
+        run.log_metric("acc", 0.5)
+
+    response = client.get(f"/runs/{run.id}")
+    assert response.status_code == 200
+    html = response.text
+    assert f"<h1>Run {run.id}: baseline</h1>" in html
+    assert '<a href="/experiments/mnist">mnist</a>' in html
+    assert '<span class="badge finished">FINISHED</span>' in html
+    assert "<tr><th>lr</th><td>0.001</td></tr>" in html
+    assert "<tr><th>gpu</th><td>a100</td></tr>" in html
+    # One chart per metric key, sorted, each fed from the metric series endpoint.
+    assert html.index('data-key="acc"') < html.index('data-key="train/loss"')
+    assert "cdn.plot.ly/plotly" in html
+    assert f'"/api/runs/{run.id}/metrics/"' in html
+    assert client.get(f"/api/runs/{run.id}/metrics/train/loss").status_code == 200
+
+
+def test_run_page_without_metrics_shows_empty_state():
+    with exptrack.start_run(experiment="mnist") as run:
+        html = client.get(f"/runs/{run.id}").text
+    assert "No metrics logged for this run." in html
+    assert "No params logged." in html and "No tags logged." in html
+    assert '<span class="badge running">RUNNING</span>' in html
+    assert "<th>Ended (UTC)</th><td>-</td>" in html
+    assert "plotly" not in html
+
+
+def test_run_page_unknown_id_returns_404_page():
+    response = client.get("/runs/999")
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")
+    assert "No run with id 999." in response.text
+
+
 def test_base_layout_has_navigation_and_no_scripts():
     html = client.get("/").text
     assert "<nav>" in html
