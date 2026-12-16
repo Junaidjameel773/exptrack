@@ -136,6 +136,78 @@ def test_run_page_unknown_id_returns_404_page():
     assert "No run with id 999." in response.text
 
 
+def _compare_runs():
+    """Two mnist runs sharing ``lr`` (same) and ``bs`` (different), with disjoint metrics."""
+    with exptrack.start_run(experiment="mnist", name="a") as a:
+        a.log_params({"lr": 0.1, "bs": 32})
+        a.log_metric("loss", 0.5)
+    with exptrack.start_run(experiment="mnist", name="b") as b:
+        b.log_params({"lr": 0.1, "bs": 64, "dropout": 0.2})
+        b.log_metric("acc", 0.9)
+    return a.id, b.id
+
+
+def test_compare_highlights_differing_params():
+    a, b = _compare_runs()
+    response = client.get(f"/compare?ids={a},{b}")
+    assert response.status_code == 200
+    html = response.text
+    assert f'<a href="/runs/{a}">a</a>' in html and f'<a href="/runs/{b}">b</a>' in html
+    assert html.index(f'href="/runs/{a}"') < html.index(f'href="/runs/{b}"')
+    rows = {row.split("<th>")[1].split("</th>")[0]: row for row in html.split("<tr")[2:]}
+    assert ' class="diff"' in rows["bs"] and "<td>32</td><td>64</td>" in rows["bs"]
+    assert ' class="diff"' not in rows["lr"]
+    # A param only one run logged is shown as "-" for the other, and differs.
+    assert ' class="diff"' in rows["dropout"] and "<td>-</td><td>0.2</td>" in rows["dropout"]
+
+
+def test_compare_charts_every_metric_key_even_non_overlapping():
+    a, b = _compare_runs()
+    html = client.get(f"/compare?ids={a},{b}").text
+    assert html.index('data-key="acc"') < html.index('data-key="loss"')
+    assert f'{{"id": {a}, "keys": ["loss"], "name": "a"}}' in html
+    assert f'{{"id": {b}, "keys": ["acc"], "name": "b"}}' in html
+    assert "cdn.plot.ly/plotly" in html
+
+
+def test_compare_accepts_repeated_ids_from_plain_form():
+    a, b = _compare_runs()
+    response = client.get(f"/compare?ids={a}&ids={b}&ids={a}")
+    assert response.status_code == 200
+    assert response.text.count('href="/runs/') == 2
+
+
+def test_compare_without_params_or_metrics():
+    with exptrack.start_run() as a, exptrack.start_run() as b:
+        html = client.get(f"/compare?ids={a.id},{b.id}").text
+    assert "No params logged for these runs." in html
+    assert "No metrics logged for these runs." in html
+    assert "plotly" not in html
+
+
+def test_compare_unknown_ids_returns_404_page():
+    a, _ = _compare_runs()
+    response = client.get(f"/compare?ids={a},998,999")
+    assert response.status_code == 404
+    assert "No run with id 998, 999." in response.text
+
+
+def test_compare_bad_input_returns_400_page():
+    a, b = _compare_runs()
+    for query in [
+        "",
+        "?ids=",
+        f"?ids={a}",
+        f"?ids={a},{a}",
+        f"?ids={a},x",
+        "?ids=-1,2",
+        f"?ids={a},²",
+    ]:
+        response = client.get(f"/compare{query}")
+        assert response.status_code == 400, query
+        assert "<h1>Bad request</h1>" in response.text
+
+
 def test_base_layout_has_navigation_and_no_scripts():
     html = client.get("/").text
     assert "<nav>" in html
