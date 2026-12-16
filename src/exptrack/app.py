@@ -35,7 +35,7 @@ def experiment_page(request: Request, name: str):
         names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
         experiment_id = next((i for i, n in names.items() if n == name), None)
         if experiment_id is None:
-            return _not_found(request, f"No experiment named {name!r}.")
+            return _error_page(request, f"No experiment named {name!r}.")
         runs = [_run_detail(conn, r["id"], names) for r in store.list_runs(conn, experiment_id)]
     for run in runs:
         run["duration"] = store.duration(run)
@@ -54,15 +54,49 @@ def run_page(request: Request, run_id: int):
     """One run: metadata, params and tags tables and a chart per metric (drawn client-side)."""
     with closing(store.connect()) as conn:
         if store.get_run(conn, run_id) is None:
-            return _not_found(request, f"No run with id {run_id}.")
+            return _error_page(request, f"No run with id {run_id}.")
         names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
         run = _run_detail(conn, run_id, names)
     run["duration"] = store.duration(run)
     return templates.TemplateResponse(request, "run.html", {"run": run})
 
 
-def _not_found(request: Request, message: str) -> HTMLResponse:
-    return templates.TemplateResponse(request, "404.html", {"message": message}, status_code=404)
+@app.get("/compare", response_class=HTMLResponse, include_in_schema=False)
+def compare_page(request: Request, ids: Annotated[list[str], Query()] = []):  # noqa: B006
+    """Runs side by side: params diff table and one overlaid chart per metric key.
+
+    Accepts ``?ids=1,2,3`` and also ``?ids=1&ids=2`` (the no-JavaScript form submit).
+    """
+    parts = [part.strip() for value in ids for part in value.split(",") if part.strip()]
+    if not all(part.isdecimal() for part in parts):  # not isdigit: int("²") raises
+        return _error_page(request, "Run ids must be integers, e.g. /compare?ids=1,2.", 400)
+    run_ids = list(dict.fromkeys(map(int, parts)))
+    if len(run_ids) < 2:
+        return _error_page(request, "Select at least two runs to compare.", 400)
+    with closing(store.connect()) as conn:
+        missing = [str(i) for i in run_ids if store.get_run(conn, i) is None]
+        if missing:
+            return _error_page(request, f"No run with id {', '.join(missing)}.")
+        names = {e["id"]: e["name"] for e in store.list_experiments(conn)}
+        runs = [_run_detail(conn, run_id, names) for run_id in run_ids]
+    params = [
+        (key, values, len(set(values)) > 1)
+        for key in sorted({key for run in runs for key in run["params"]})
+        for values in [[run["params"].get(key, "-") for run in runs]]
+    ]
+    context = {
+        "runs": runs,
+        "params": params,
+        "metric_keys": sorted({key for run in runs for key in run["metrics"]}),
+        "chart_runs": [{"id": r["id"], "name": r["name"], "keys": [*r["metrics"]]} for r in runs],
+    }
+    return templates.TemplateResponse(request, "compare.html", context)
+
+
+def _error_page(request: Request, message: str, status_code: int = 404) -> HTMLResponse:
+    title = "Not found" if status_code == 404 else "Bad request"
+    context = {"title": title, "message": message}
+    return templates.TemplateResponse(request, "error.html", context, status_code=status_code)
 
 
 # ponytail: one connection per request; SQLite opens in well under a millisecond.
