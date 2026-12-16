@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ experiment }}{% endblock %}
+{% block content %}
+<h1>{{ experiment }}</h1>
+{% if runs %}
+<form id="compare-form" action="/compare" method="get">
+  <table id="runs">
+    <thead>
+      <tr>
+        <th></th>
+        <th class="sortable">ID</th>
+        <th class="sortable">Name</th>
+        <th class="sortable">Status</th>
+        <th class="sortable">Started (UTC)</th>
+        <th class="sortable">Duration</th>
+        {% for key in param_keys %}<th class="sortable">{{ key }}</th>{% endfor %}
+        {% for key in metric_keys %}<th class="sortable">{{ key }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td><input type="checkbox" name="ids" value="{{ run.id }}" aria-label="Select run {{ run.id }}"></td>
+        <td>{{ run.id }}</td>
+        <td><a href="/runs/{{ run.id }}">{{ run.name }}</a></td>
+        <td><span class="badge {{ run.status | lower }}">{{ run.status }}</span></td>
+        <td>{{ run.start_time[:19] | replace("T", " ") }}</td>
+        <td data-sort="{{ run.duration.total_seconds() | int }}">{{ run.duration }}</td>
+        {% for key in param_keys %}<td>{{ run.params.get(key, "-") }}</td>{% endfor %}
+        {% for key in metric_keys %}
+        {% if key in run.metrics %}<td data-sort="{{ run.metrics[key] }}">{{ "%.4g" | format(run.metrics[key]) }}</td>
+        {% else %}<td>-</td>{% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <button type="submit" id="compare">Compare selected</button>
+</form>
+{% else %}
+<p class="empty">No runs in this experiment yet.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById("compare-form");
+  if (form) {
+    const button = document.getElementById("compare");
+    const boxes = [...form.querySelectorAll("input[name=ids]")];
+    const selected = () => boxes.filter((box) => box.checked).map((box) => box.value);
+    const update = () => { button.disabled = selected().length < 2; };
+    boxes.forEach((box) => box.addEventListener("change", update));
+    update();
+    // Without JavaScript the form submits ?ids=1&ids=2, which /compare also accepts.
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      location.href = "/compare?ids=" + selected().join(",");
+    });
+
+    const tbody = form.querySelector("tbody");
+    const key = (row, i) => row.cells[i].dataset.sort ?? row.cells[i].textContent.trim();
+    form.querySelectorAll("th.sortable").forEach((th) => {
+      th.addEventListener("click", () => {
+        const i = th.cellIndex;
+        const dir = th.dataset.dir === "asc" ? -1 : 1;
+        form.querySelectorAll("th").forEach((h) => delete h.dataset.dir);
+        th.dataset.dir = dir === 1 ? "asc" : "desc";
+        const rows = [...tbody.rows].sort((a, b) => {
+          const x = key(a, i), y = key(b, i);
+          const numeric = x !== "" && y !== "" && !isNaN(x) && !isNaN(y);
+          return dir * (numeric ? x - y : x.localeCompare(y));
+        });
+        tbody.append(...rows);
+      });
+    });
+  }
+</script>
+{% endblock %}

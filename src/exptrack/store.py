@@ -17,6 +17,7 @@ import math
 import numbers
 import os
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 DEFAULT_DB_PATH = "data/exptrack.db"
@@ -148,6 +149,13 @@ def list_runs(conn: sqlite3.Connection, experiment_id: int | None = None) -> lis
         (experiment_id,),
     )
     return [dict(row) for row in rows]
+
+
+def duration(run: dict) -> timedelta:
+    """Whole seconds from start to end, or up to now for a run that is still RUNNING."""
+    start = datetime.fromisoformat(run["start_time"])
+    end = datetime.fromisoformat(run["end_time"]) if run["end_time"] else datetime.now(UTC)
+    return timedelta(seconds=max(0, int((end - start).total_seconds())))
 
 
 def delete_run(conn: sqlite3.Connection, run_id: int) -> bool:
