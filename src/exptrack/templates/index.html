@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Experiments{% endblock %}
+{% block content %}
+<h1>Experiments</h1>
+{% if experiments %}
+<table>
+  <thead><tr><th>Name</th><th>Runs</th><th>Created (UTC)</th></tr></thead>
+  <tbody>
+    {% for e in experiments %}
+    <tr>
+      <td><a href="/experiments/{{ e.name | urlencode }}">{{ e.name }}</a></td>
+      <td>{{ e.run_count }}</td>
+      <td>{{ e.created_at[:19] | replace("T", " ") }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No experiments yet. Start one with <code>exptrack.start_run(experiment="name")</code>.</p>
+{% endif %}
+{% endblock %}

@@ -1,18 +1,30 @@
 """FastAPI application serving the exptrack API and dashboard."""
 
 from contextlib import closing
+from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
 
 from exptrack import __version__, store
 
 app = FastAPI(title="exptrack", version=__version__)
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home(request: Request):
+    """Dashboard home: every experiment with its run count."""
+    with closing(store.connect()) as conn:
+        experiments = store.list_experiments(conn)
+    return templates.TemplateResponse(request, "index.html", {"experiments": experiments})
 
 
 # ponytail: one connection per request; SQLite opens in well under a millisecond.

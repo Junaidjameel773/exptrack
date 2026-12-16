@@ -24,7 +24,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Done |
 | REST API | JSON endpoints for experiments, runs and metric series | Done |
-| Web dashboard | Browse experiments and runs in the browser | Planned |
+| Web dashboard | Browse experiments and runs in the browser | In progress |
 | Run comparison | Side-by-side param/metric diff of selected runs | Planned |
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Planned |
 | Export | Runs to CSV / JSON | Planned |
@@ -95,6 +95,17 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
   "metric_keys": ["acc", "loss"]
 }
 ```
+
+### Dashboard
+
+Run `exptrack serve` and open http://127.0.0.1:8000/. Pages are server-rendered HTML (Jinja2, no frontend build step).
+
+| Path | Page | Status |
+| --- | --- | --- |
+| `/` | Experiments with run counts, each linking to its runs page; works without JavaScript | Done |
+| `/experiments/{name}` | Runs table for one experiment | Planned |
+| `/runs/{id}` | Run detail with Plotly metric charts | Planned |
+| `/compare?ids=1,2` | Params diff and overlaid metric curves | Planned |
 
 ### Python API
 
