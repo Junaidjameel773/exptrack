@@ -27,7 +27,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Web dashboard | Browse experiments and runs in the browser; run charts refresh live while a run is `RUNNING` | Done |
 | Run comparison | Side-by-side param/metric diff of selected runs | Done |
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
-| Export | Runs to CSV / JSON | Planned |
+| Export | Runs to CSV / JSON from the CLI or REST API | Done |
 
 ## Architecture
 
@@ -75,6 +75,7 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | `GET` | `/health` | Service status and version | Done |
 | `GET` | `/api/experiments` | List experiments, oldest first: `id`, `name`, `created_at`, `run_count` (empty DB returns `[]`) | Done |
 | `GET` | `/api/runs?experiment=&status=&limit=` | List runs newest first, each with `experiment`, `params`, `tags` and latest `metrics`; filter by experiment name and status (`RUNNING`, `FINISHED`, `FAILED`); unknown experiment returns `[]` | Done |
+| `GET` | `/api/runs/export?format=&experiment=` | Download runs as `runs.csv` (default) or `runs.json`: one row per run, newest first, with `id`, `experiment`, `name`, `status`, `start_time`, `end_time`, then `params.<key>` and latest `metrics.<key>` columns (empty / `null` when a run lacks one); unknown experiment exports no runs | Done |
 | `GET` | `/api/runs/{id}` | Run detail: metadata, `experiment`, `params`, `tags`, latest `metrics` and sorted `metric_keys` (shape below); unknown id returns 404 `{"detail": "run 7 not found"}` | Done |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting: list of `{"step", "value", "timestamp"}` ordered by step; keys may contain `/` (`train/loss`); unknown run or metric key returns 404 | Done |
 
@@ -148,6 +149,7 @@ ID  EXPERIMENT  NAME      STATUS    STARTED (UTC)        DURATION
 | `exptrack runs show ID` | Run metadata, params, tags and the latest value of every metric; unknown id exits 1 | Done |
 | `exptrack runs compare ID ID [ID...]` | One column per run, one row per param and latest metric; missing values shown as `-`, differing rows marked `*` | Done |
 | `exptrack runs delete ID [ID...] [--yes]` | Delete runs with their params, metrics and tags after a `[y/N]` prompt (`--yes` skips it); unknown ids are reported, the rest still deleted, and the command exits 1 | Done |
+| `exptrack export [--format csv\|json] [--experiment NAME] [-o FILE]` | Export runs, one row each with params and latest metrics (same columns as `/api/runs/export`), to stdout or `FILE`; default format `csv`; unknown experiment exits 1 | Done |
 | `exptrack serve [--host HOST] [--port PORT]` | Start the API and dashboard server with uvicorn (default `127.0.0.1:8000`, or `UVICORN_HOST` / `UVICORN_PORT`); `--db` is passed through to the app | Done |
 
 ## Development

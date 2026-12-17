@@ -5,10 +5,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from exptrack import __version__, store
+from exptrack import __version__, export, store
 
 app = FastAPI(title="exptrack", version=__version__)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -128,6 +128,24 @@ def list_runs(
         ids = [run["id"] for run in runs if status in (None, run["status"])][:limit]
         # ponytail: a few queries per run; fine locally, batch them if run lists get big.
         return [_run_detail(conn, run_id, names) for run_id in ids]
+
+
+# Declared before /api/runs/{run_id}, which would otherwise match "export" and reject it.
+@app.get("/api/runs/export")
+def export_runs(format: Literal["csv", "json"] = "csv", experiment: str | None = None) -> Response:
+    """Every run as one row: run fields, ``params.<key>`` and latest ``metrics.<key>`` columns.
+
+    Served as a ``runs.csv`` / ``runs.json`` download. An unknown experiment exports no runs.
+    """
+    with closing(store.connect()) as conn:
+        ids = {e["name"]: e["id"] for e in store.list_experiments(conn)}
+        unknown = experiment is not None and experiment not in ids
+        rows = [] if unknown else export.export_rows(conn, ids.get(experiment))
+    return Response(
+        export.dumps(rows, format),
+        media_type="text/csv" if format == "csv" else "application/json",
+        headers={"Content-Disposition": f'attachment; filename="runs.{format}"'},
+    )
 
 
 @app.get("/api/runs/{run_id}")
