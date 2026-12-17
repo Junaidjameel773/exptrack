@@ -75,7 +75,7 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | `GET` | `/health` | Service status and version | Done |
 | `GET` | `/api/experiments` | List experiments, oldest first: `id`, `name`, `created_at`, `run_count` (empty DB returns `[]`) | Done |
 | `GET` | `/api/runs?experiment=&status=&limit=` | List runs newest first, each with `experiment`, `params`, `tags` and latest `metrics`; filter by experiment name and status (`RUNNING`, `FINISHED`, `FAILED`); unknown experiment returns `[]` | Done |
-| `GET` | `/api/runs/export?format=&experiment=` | Download runs as `runs.csv` (default) or `runs.json`: one row per run, newest first, with `id`, `experiment`, `name`, `status`, `start_time`, `end_time`, then `params.<key>` and latest `metrics.<key>` columns (empty / `null` when a run lacks one); unknown experiment exports no runs | Done |
+| `GET` | `/api/runs/export?format=&experiment=` | Download runs as `runs.csv` (default) or `runs.json`: one row per run, newest first, with `id`, `experiment`, `name`, `status`, `start_time`, `end_time`, then `params.<key>` and latest `metrics.<key>` columns (empty / `null` when a run lacks one; infinite metrics become `"Infinity"` in JSON); unknown experiment exports no runs | Done |
 | `GET` | `/api/runs/{id}` | Run detail: metadata, `experiment`, `params`, `tags`, latest `metrics` and sorted `metric_keys` (shape below); unknown id returns 404 `{"detail": "run 7 not found"}` | Done |
 | `GET` | `/api/runs/{id}/metrics/{key}` | Metric series for plotting: list of `{"step", "value", "timestamp"}` ordered by step; keys may contain `/` (`train/loss`); unknown run or metric key returns 404 | Done |
 

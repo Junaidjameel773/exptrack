@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import math
 import sqlite3
 
 from exptrack import store
@@ -36,7 +37,10 @@ def export_rows(conn: sqlite3.Connection, experiment_id: int | None = None) -> l
 def dumps(rows: list[dict], fmt: str) -> str:
     """Serialize ``export_rows`` output as CSV (header row, ``None`` as empty) or JSON."""
     if fmt == "json":
-        return json.dumps(rows, indent=2) + "\n"
+        # A diverged metric can be inf, which JSON cannot represent (json.dumps would emit
+        # the invalid token Infinity): write it as the string "Infinity" / "-Infinity".
+        rows = [{key: _finite(value) for key, value in row.items()} for row in rows]
+        return json.dumps(rows, indent=2, allow_nan=False) + "\n"
     if fmt != "csv":
         raise ValueError(f"unknown export format {fmt!r}, expected csv or json")
     out = io.StringIO()
@@ -44,3 +48,9 @@ def dumps(rows: list[dict], fmt: str) -> str:
     writer.writeheader()
     writer.writerows(rows)
     return out.getvalue()
+
+
+def _finite(value):
+    if isinstance(value, float) and math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    return value

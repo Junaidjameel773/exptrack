@@ -86,6 +86,22 @@ def test_cli_export_empty_db(capsys):
     assert json.loads(capsys.readouterr().out) == []
 
 
+def test_export_infinite_metric_stays_valid(capsys):
+    with exptrack.start_run(name="diverged") as run:
+        run.log_metric("loss", float("inf"))
+        run.log_metric("grad", float("-inf"))
+
+    assert main(["export", "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    # Strict parse: reject the non-standard Infinity token.
+    (row,) = json.loads(out, parse_constant=lambda name: pytest.fail(f"invalid JSON {name}"))
+    assert row["metrics.loss"] == "Infinity" and row["metrics.grad"] == "-Infinity"
+
+    assert main(["export"]) == 0
+    (row,) = csv.DictReader(io.StringIO(capsys.readouterr().out))
+    assert float(row["metrics.loss"]) == float("inf")
+
+
 def test_cli_export_errors(runs, tmp_path, capsys):
     assert main(["export", "--experiment", "nope"]) == 1
     assert "no experiment named 'nope'" in capsys.readouterr().err
