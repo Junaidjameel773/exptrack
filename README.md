@@ -179,6 +179,9 @@ uv run pytest --cov=exptrack --cov-report=term-missing --cov-fail-under=85
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the issue and pull request workflow.
 
+Releases are published to PyPI by the Release workflow when a `v*` tag matching the
+`pyproject.toml` version is pushed; see [Releasing](CONTRIBUTING.md#releasing).
+
 ## Roadmap
 
 - **v0.1 Core tracking**: SQLite schema, storage layer, Python logging API, config.
