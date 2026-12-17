@@ -28,6 +28,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Run comparison | Side-by-side param/metric diff of selected runs | Done |
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
 | Export | Runs to CSV / JSON from the CLI or REST API | Done |
+| Example script | `examples/train_toy.py`: dependency-free toy training loop logging runs at several learning rates | Done |
 
 ## Architecture
 
@@ -54,6 +55,13 @@ uv sync
 uv run exptrack serve       # --host/--port, default 127.0.0.1:8000
 curl http://127.0.0.1:8000/health
 # {"status":"ok","version":"0.0.1"}
+```
+
+To see some data, log a few toy runs (linear regression at four learning rates, no extra
+dependencies), then open the `toy-linreg` experiment in the dashboard and compare them:
+
+```bash
+uv run python examples/train_toy.py
 ```
 
 ## Configuration
