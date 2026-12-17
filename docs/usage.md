@@ -57,6 +57,11 @@ with exptrack.start_run(experiment="mnist", name="baseline") as run:
     ...
 ```
 
+Always use the `with` block. A run started without one is never finished: it stays
+`RUNNING` in the dashboard and CLI, and it is not the active run, so the module-level
+`exptrack.log_*` helpers below raise `RuntimeError`. Blocks can be nested (for example
+one run per fold inside a sweep); the helpers write to the innermost one.
+
 ### `Run.log_param(key, value)` and `Run.log_params(dict)`
 
 Params are stored as text. Logging the same value again is a no-op; logging a different
@@ -86,7 +91,7 @@ Tags are free-form labels stored as text. Unlike params, setting a tag again ove
 
 ```python
 run.set_tag("gpu", "a100")
-run.set_tag("status", "promising")
+run.set_tag("note", "promising")  # a later set_tag("note", ...) replaces it
 ```
 
 ### `exptrack.log_param()`, `exptrack.log_metric()`, `exptrack.set_tag()`
