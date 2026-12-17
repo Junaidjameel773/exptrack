@@ -171,6 +171,12 @@ uv run ruff format --check .
 ```
 
 CI runs lint, format check and tests on Python 3.11, 3.12 and 3.13 for every push and pull request.
+Tests run with coverage; CI prints a per-file report and fails below 85% line coverage:
+
+```bash
+uv run pytest --cov=exptrack --cov-report=term-missing --cov-fail-under=85
+```
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the issue and pull request workflow.
 
 ## Roadmap
