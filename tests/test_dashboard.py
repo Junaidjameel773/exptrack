@@ -1,5 +1,9 @@
 """Dashboard page tests. Each test gets its own temp DB (conftest)."""
 
+import re
+from html import escape, unescape
+from urllib.parse import quote
+
 from fastapi.testclient import TestClient
 
 import exptrack
@@ -248,6 +252,51 @@ def test_compare_bad_input_returns_400_page():
         response = client.get(f"/compare{query}")
         assert response.status_code == 400, query
         assert "<h1>Bad request</h1>" in response.text
+
+
+def _seed(db):
+    """Experiments whose names need quoting in links, each with a finished and a running run."""
+    names = ["mnist", "cifar 10/v2", "a?b#c", "100%", "ünï <x>", "/leading"]
+    conn = store.connect(db)
+    for name in names:
+        with exptrack.start_run(experiment=name, name="done") as run:
+            run.log_params({"lr": 0.1})
+            run.log_metric("train/loss", 0.5)
+        store.create_run(conn, store.get_or_create_experiment(conn, name), "live")
+    conn.close()
+    return names
+
+
+def test_every_dashboard_link_resolves(db):
+    """Crawl from / and follow every internal link: each page renders and none is missing."""
+    names = _seed(db)
+    seen, queue = set(), ["/"]
+    while queue:
+        path = unescape(queue.pop())
+        if path in seen:
+            continue
+        seen.add(path)
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.headers["content-type"].startswith("text/html"), path
+        queue += re.findall(r'href="(/[^"]*)"', response.text)
+
+    experiment_pages = [p for p in seen if p.startswith("/experiments/")]
+    run_pages = [p for p in seen if p.startswith("/runs/")]
+    assert len(experiment_pages) == len(names)
+    assert len(run_pages) == 2 * len(names)
+    for name in names:
+        page = client.get(f"/experiments/{quote(name)}").text
+        assert f"<h1>{escape(name, quote=False)}</h1>" in page
+
+
+def test_compare_across_experiments_from_seeded_db(db):
+    _seed(db)
+    ids = ",".join(str(run["id"]) for run in client.get("/api/runs").json())
+    response = client.get(f"/compare?ids={ids}")
+    assert response.status_code == 200
+    assert response.text.count('<a href="/runs/') == 12
+    assert 'data-key="train/loss"' in response.text
 
 
 def test_base_layout_has_navigation_and_no_scripts():
