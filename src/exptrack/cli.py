@@ -4,8 +4,9 @@ import argparse
 import os
 import sys
 from contextlib import closing
+from pathlib import Path
 
-from exptrack import __version__, store
+from exptrack import __version__, export, store
 
 
 def _positive_int(text: str) -> int:
@@ -133,6 +134,28 @@ def runs_ls(args: argparse.Namespace) -> int:
     return 0
 
 
+def export_runs(args: argparse.Namespace) -> int:
+    with closing(store.connect()) as conn:
+        experiment_id = None
+        if args.experiment:
+            ids = {e["name"]: e["id"] for e in store.list_experiments(conn)}
+            if args.experiment not in ids:
+                print(f"error: no experiment named {args.experiment!r}", file=sys.stderr)
+                return 1
+            experiment_id = ids[args.experiment]
+        text = export.dumps(export.export_rows(conn, experiment_id), args.format)
+    if args.output:
+        try:
+            # newline="": keep the CSV "\r\n" line endings as written by the csv module.
+            Path(args.output).write_text(text, encoding="utf-8", newline="")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc.strerror}", file=sys.stderr)
+            return 1
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -179,6 +202,16 @@ def build_parser() -> argparse.ArgumentParser:
     delete.add_argument("run_ids", metavar="ID", type=int, nargs="+", help="run ids")
     delete.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     delete.set_defaults(func=runs_delete)
+
+    exporter = commands.add_parser(
+        "export", help="export runs with params and latest metrics as CSV or JSON"
+    )
+    exporter.add_argument(
+        "--format", choices=export.FORMATS, default="csv", help="output format (default csv)"
+    )
+    exporter.add_argument("--experiment", metavar="NAME", help="only runs in this experiment")
+    exporter.add_argument("-o", "--output", metavar="FILE", help="write to FILE, not stdout")
+    exporter.set_defaults(func=export_runs)
 
     server = commands.add_parser("serve", help="start the API and dashboard server")
     server.add_argument(
