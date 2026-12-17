@@ -171,6 +171,7 @@ uv run ruff format --check .
 ```
 
 CI runs lint, format check and tests on Python 3.11, 3.12 and 3.13 for every push and pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the issue and pull request workflow.
 
 ## Roadmap
 
