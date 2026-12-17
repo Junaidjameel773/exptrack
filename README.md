@@ -68,6 +68,8 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 
 ## API and usage
 
+The [usage guide](docs/usage.md) walks through every Python function, CLI command and dashboard page with examples. The tables below are the quick reference.
+
 ### REST API
 
 | Method | Path | Description | Status |
