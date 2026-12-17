@@ -36,3 +36,33 @@ Tests use a temporary database (see `tests/conftest.py`), so they never touch `d
   the REST API, dashboard, Python API or CLI table it touches. Bigger changes may also need
   [docs/usage.md](docs/usage.md).
 - Pull requests are squash-merged once CI is green.
+
+## Releasing
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: it checks that the tag matches
+the version in `pyproject.toml`, runs the tests, builds with `uv build` and publishes to
+PyPI with `uv publish` using
+[trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored
+in the repository.
+
+One-time setup (maintainers):
+
+1. On PyPI, add a trusted publisher for the `exptrack` project: owner `Junaidjameel773`,
+   repository `exptrack`, workflow `release.yml`, environment `pypi`.
+2. In the GitHub repository settings, create an environment named `pypi` (optionally with
+   required reviewers to approve each publish).
+
+Each release:
+
+1. Bump the version in a pull request: `uv version 0.4.0` (updates `pyproject.toml` and
+   `uv.lock`), merge it.
+2. Tag the merge commit on `main` and push the tag, or create a GitHub release, which
+   creates the tag:
+
+   ```bash
+   git checkout main && git pull
+   gh release create v0.4.0 --generate-notes
+   ```
+
+3. Watch the Release workflow in the Actions tab. If the tag and version do not match it
+   fails before building; delete the tag, fix the version and tag again.
