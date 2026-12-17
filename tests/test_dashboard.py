@@ -126,7 +126,8 @@ def test_run_page_without_metrics_shows_empty_state():
     assert "No params logged." in html and "No tags logged." in html
     assert '<span class="badge running">RUNNING</span>' in html
     assert "<th>Ended (UTC)</th><td>-</td>" in html
-    assert "plotly" not in html
+    # Still RUNNING: the page polls so charts appear once metrics arrive.
+    assert "setTimeout(poll" in html
 
 
 def test_run_page_unknown_id_returns_404_page():

@@ -22,18 +22,21 @@
 {% endfor %}
 
 <h2>Metrics</h2>
-{% if run.metrics %}
+<div id="charts">
 {% for key in run.metrics %}
 <div class="chart" data-key="{{ key }}"></div>
 {% endfor %}
-{% else %}
-<p class="empty">No metrics logged for this run.</p>
+</div>
+{% if not run.metrics %}
+<p class="empty" id="no-metrics">No metrics logged for this run.</p>
 {% endif %}
 {% endblock %}
 {% block scripts %}
-{% if run.metrics %}
+{% set running = run.status == "RUNNING" %}
+{% if run.metrics or running %}
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <script>
+  const charts = document.getElementById("charts");
   // Keys may contain "/" (train/loss): encode each path segment, keep the slashes.
   const metricUrl = (key) =>
     "/api/runs/{{ run.id }}/metrics/" + key.split("/").map(encodeURIComponent).join("/");
@@ -53,11 +56,37 @@
       yaxis: { title: { text: "value" } },
       height: 320,
       margin: { t: 40, r: 20 },
+      uirevision: key, // keep the user's zoom and pan when polling redraws the chart
     };
     Plotly.react(div, [trace], layout, { responsive: true });
   }
 
   document.querySelectorAll(".chart").forEach(plot);
+{% if running %}
+
+  // While RUNNING, poll every few seconds: redraw charts in place and add one for each
+  // new metric key. Once the run ends, reload once to show the final status and end time;
+  // the reloaded page is no longer RUNNING, so polling stops there.
+  // ponytail: a network error or a deleted run stops polling; refresh the page to resume.
+  const POLL_MS = 5000;
+  async function poll() {
+    const response = await fetch("/api/runs/{{ run.id }}");
+    if (!response.ok) return;
+    const run = await response.json();
+    if (run.status !== "RUNNING") return location.reload();
+    const shown = new Set([...charts.children].map((div) => div.dataset.key));
+    for (const key of run.metric_keys.filter((key) => !shown.has(key))) {
+      const div = document.createElement("div");
+      div.className = "chart";
+      div.dataset.key = key;
+      charts.append(div);
+      document.getElementById("no-metrics")?.remove();
+    }
+    await Promise.all([...charts.children].map(plot));
+    setTimeout(poll, POLL_MS);
+  }
+  setTimeout(poll, POLL_MS);
+{% endif %}
 </script>
 {% endif %}
 {% endblock %}

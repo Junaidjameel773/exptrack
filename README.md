@@ -104,7 +104,7 @@ Run `exptrack serve` and open http://127.0.0.1:8000/. Pages are server-rendered 
 | --- | --- | --- |
 | `/` | Experiments with run counts, each linking to its runs page; works without JavaScript | Done |
 | `/experiments/{name}` | Runs newest first: status badge, duration, every param and latest metric; click a header to sort, tick 2+ runs and press Compare; unknown name shows a 404 page | Done |
-| `/runs/{id}` | Run metadata, params and tags, plus one Plotly step-vs-value chart per metric (Plotly.js from CDN, data from the metric series endpoint); unknown id shows a 404 page | Done |
+| `/runs/{id}` | Run metadata, params and tags, plus one Plotly step-vs-value chart per metric (Plotly.js from CDN, data from the metric series endpoint); while the run is `RUNNING` the charts refresh every 5 s without a page reload (new metric keys get a chart, zoom is kept) and polling stops once it is `FINISHED` or `FAILED`; unknown id shows a 404 page | Done |
 | `/compare?ids=1,2,3` | Params table with differing rows highlighted, then one chart per metric key (union across runs) with a trace per run, legend by run name; also accepts `?ids=1&ids=2`; fewer than two or non-integer ids give a 400 page, unknown ids a 404 page | Done |
 
 ### Python API
