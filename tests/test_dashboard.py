@@ -130,6 +130,47 @@ def test_run_page_without_metrics_shows_empty_state():
     assert "setTimeout(poll" in html
 
 
+def test_run_page_polls_while_running():
+    with exptrack.start_run(experiment="mnist") as run:
+        run.log_metric("loss", 0.9)
+        html = client.get(f"/runs/{run.id}").text
+        assert "setTimeout(poll" in html
+        assert f'fetch("/api/runs/{run.id}")' in html
+        assert 'data-key="loss"' in html
+
+        # The poller reads status and metric_keys from the run endpoint: new keys show up...
+        run.log_metric("acc", 0.5)
+        polled = client.get(f"/api/runs/{run.id}").json()
+        assert polled["status"] == "RUNNING"
+        assert polled["metric_keys"] == ["acc", "loss"]
+    # ...and the final status is what makes it stop.
+    assert client.get(f"/api/runs/{run.id}").json()["status"] == "FINISHED"
+
+
+def test_run_page_does_not_poll_once_ended():
+    with exptrack.start_run(experiment="mnist") as finished:
+        finished.log_metric("loss", 0.9)
+    try:
+        with exptrack.start_run(experiment="mnist") as failed:
+            failed.log_metric("loss", 0.9)
+            raise RuntimeError
+    except RuntimeError:
+        pass
+
+    for run in (finished, failed):
+        html = client.get(f"/runs/{run.id}").text
+        assert "cdn.plot.ly/plotly" in html
+        assert "function poll" not in html and "setTimeout(poll" not in html
+
+
+def test_run_page_ended_without_metrics_loads_no_scripts():
+    with exptrack.start_run(experiment="mnist") as run:
+        pass
+    html = client.get(f"/runs/{run.id}").text
+    assert "No metrics logged for this run." in html
+    assert "<script" not in html
+
+
 def test_run_page_unknown_id_returns_404_page():
     response = client.get("/runs/999")
     assert response.status_code == 404
