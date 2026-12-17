@@ -24,7 +24,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Python API | `exptrack.start_run()` context manager with `log_param()`, `log_metric()`, `set_tag()` | Done |
 | CLI | `exptrack runs ls`, `show`, `compare`, `delete`, `serve` | Done |
 | REST API | JSON endpoints for experiments, runs and metric series | Done |
-| Web dashboard | Browse experiments and runs in the browser | In progress |
+| Web dashboard | Browse experiments and runs in the browser; run charts refresh live while a run is `RUNNING` | Done |
 | Run comparison | Side-by-side param/metric diff of selected runs | Done |
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
 | Export | Runs to CSV / JSON | Planned |

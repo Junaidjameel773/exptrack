@@ -1,5 +1,9 @@
 """Dashboard page tests. Each test gets its own temp DB (conftest)."""
 
+import re
+from html import escape, unescape
+from urllib.parse import quote
+
 from fastapi.testclient import TestClient
 
 import exptrack
@@ -248,6 +252,77 @@ def test_compare_bad_input_returns_400_page():
         response = client.get(f"/compare{query}")
         assert response.status_code == 400, query
         assert "<h1>Bad request</h1>" in response.text
+
+
+def _seed(db):
+    """Experiments whose names need quoting in links, each with a finished and a running run."""
+    names = ["mnist", "cifar 10/v2", "a?b#c", "100%", "ünï <x>", "/leading"]
+    conn = store.connect(db)
+    for name in names:
+        with exptrack.start_run(experiment=name, name="done") as run:
+            run.log_params({"lr": 0.1})
+            run.log_metric("train/loss", 0.5)
+        store.create_run(conn, store.get_or_create_experiment(conn, name), "live")
+    conn.close()
+    return names
+
+
+def test_every_dashboard_link_resolves(db):
+    """Crawl from / and follow every internal link: each page renders and none is missing."""
+    names = _seed(db)
+    seen, queue = set(), ["/"]
+    while queue:
+        path = unescape(queue.pop())
+        if path in seen:
+            continue
+        seen.add(path)
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.headers["content-type"].startswith("text/html"), path
+        queue += re.findall(r'href="(/[^"]*)"', response.text)
+
+    experiment_pages = [p for p in seen if p.startswith("/experiments/")]
+    run_pages = [p for p in seen if p.startswith("/runs/")]
+    assert len(experiment_pages) == len(names)
+    assert len(run_pages) == 2 * len(names)
+    for name in names:
+        page = client.get(f"/experiments/{quote(name)}").text
+        assert f"<h1>{escape(name, quote=False)}</h1>" in page
+
+
+def test_compare_across_experiments_from_seeded_db(db):
+    _seed(db)
+    ids = ",".join(str(run["id"]) for run in client.get("/api/runs").json())
+    response = client.get(f"/compare?ids={ids}")
+    assert response.status_code == 200
+    assert response.text.count('<a href="/runs/') == 12
+    assert 'data-key="train/loss"' in response.text
+
+
+def test_not_found_pages_share_error_layout():
+    for path in ["/experiments/nope", "/runs/999", "/compare?ids=998,999"]:
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert response.headers["content-type"].startswith("text/html"), path
+        assert "<title>Not found · exptrack</title>" in response.text, path
+        assert "<h1>Not found</h1>" in response.text, path
+        assert '<a href="/">Experiments</a>' in response.text, path
+
+
+def test_deleted_run_pages_return_404(db):
+    with exptrack.start_run(experiment="mnist") as a, exptrack.start_run(experiment="mnist") as b:
+        a.log_metric("loss", 0.5)
+    conn = store.connect(db)
+    store.delete_run(conn, a.id)
+    conn.close()
+
+    assert client.get(f"/runs/{a.id}").status_code == 404
+    response = client.get(f"/compare?ids={a.id},{b.id}")
+    assert response.status_code == 404
+    assert f"No run with id {a.id}." in response.text
+    # The experiment page still renders, without the deleted run.
+    html = client.get("/experiments/mnist").text
+    assert f'href="/runs/{b.id}"' in html and f'href="/runs/{a.id}"' not in html
 
 
 def test_base_layout_has_navigation_and_no_scripts():
