@@ -29,6 +29,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
 | Export | Runs to CSV / JSON from the CLI or REST API | Done |
 | Example script | `examples/train_toy.py`: dependency-free toy training loop logging runs at several learning rates | Done |
+| Usage guide | [`docs/usage.md`](docs/usage.md): configuration, Python API, CLI, dashboard (with screenshots) and REST API | Done |
 
 ## Architecture
 
@@ -75,6 +76,8 @@ Copy `.env.example` to `.env` and run commands with `uv run --env-file .env ...`
 | `UVICORN_PORT` | `8000` | Server bind port |
 
 ## API and usage
+
+The [usage guide](docs/usage.md) walks through every Python function, CLI command and dashboard page with examples. The tables below are the quick reference.
 
 ### REST API
 
