@@ -246,6 +246,14 @@ charts use Plotly.js from a CDN, so the browser needs internet access to draw th
 | `/runs/{id}` | Run metadata, params and tags, and one step-vs-value chart per metric. While the run is `RUNNING` the charts refresh every 5 seconds without reloading the page, new metrics get a chart, and your zoom is kept; refreshing stops once the run is `FINISHED` or `FAILED`. |
 | `/compare?ids=1,2,3` | A params table with differing rows highlighted, then one chart per metric with a line per run. |
 
+The run page for one run of `examples/train_toy.py`:
+
+![Run page with params and per-metric loss charts](images/run-page.png)
+
+Comparing the four learning rates from the same script; the `lr` row differs, so it is highlighted:
+
+![Compare page with params table and overlaid loss curves](images/compare.png)
+
 Unknown experiments and runs show a "Not found" page; fewer than two or non-numeric ids on
 `/compare` show a "Bad request" page.
 

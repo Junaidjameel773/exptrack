@@ -29,6 +29,7 @@ exptrack is a small, self-hosted alternative to heavyweight experiment-tracking 
 | Metric plots | Interactive Plotly training curves, overlaid across runs | Done |
 | Export | Runs to CSV / JSON from the CLI or REST API | Done |
 | Example script | `examples/train_toy.py`: dependency-free toy training loop logging runs at several learning rates | Done |
+| Usage guide | [`docs/usage.md`](docs/usage.md): configuration, Python API, CLI, dashboard (with screenshots) and REST API | Done |
 
 ## Architecture
 
