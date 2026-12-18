@@ -102,6 +102,12 @@ def test_export_infinite_metric_stays_valid(capsys):
     assert float(row["metrics.loss"]) == float("inf")
 
 
+def test_dumps_rejects_unknown_format():
+    # The CLI and API validate the format first; dumps must not silently fall back to CSV.
+    with pytest.raises(ValueError, match="unknown export format 'xml'"):
+        export.dumps([], "xml")
+
+
 def test_cli_export_errors(runs, tmp_path, capsys):
     assert main(["export", "--experiment", "nope"]) == 1
     assert "no experiment named 'nope'" in capsys.readouterr().err
